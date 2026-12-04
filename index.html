@@ -146,6 +146,17 @@ tr:hover .sdel,.sdel:focus{opacity:1}
 #restbar .t{font-family:var(--head);font-size:24px;min-width:70px}
 #restbar .track{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
 #restbar .fill{height:100%;background:var(--blue);width:0}
+#holdbar{position:fixed;left:200px;right:0;bottom:0;z-index:21;background:var(--rail);border-top:1px solid var(--line);display:none}
+#holdbar.on{display:block}
+#holdbar .in{max-width:900px;margin:0 auto;padding:10px 32px;display:flex;align-items:center;gap:12px}
+#holdbar .t{font-family:var(--head);font-size:24px;min-width:70px;color:#7bd389}
+#holdbar .track{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
+#holdbar .fill{height:100%;background:#7bd389;width:0}
+#holdbar.prep .t{color:#ffb454}
+#holdbar.prep .fill{background:#ffb454}
+.hbtn{width:30px;height:28px;border-radius:7px;background:var(--panel2);color:#7bd389;font-size:12px}
+.hbtn.on{background:#7bd389;color:#10141a}
+
 #resume{position:fixed;left:200px;right:0;bottom:0;z-index:19;display:none}
 #resume.on{display:block}
 #resume .in{max-width:900px;margin:0 auto 14px;padding:0 32px}
@@ -297,7 +308,7 @@ tr:hover .sdel,.sdel:focus{opacity:1}
   #nav{display:flex;width:100%}
   .navb{flex:1;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;font-size:10.5px;text-align:center;width:auto;min-width:0}
   .navb svg{width:21px;height:21px}
-  #restbar,#resume{left:0;bottom:calc(60px + env(safe-area-inset-bottom))}
+  #restbar,#resume,#holdbar{left:0;bottom:calc(60px + env(safe-area-inset-bottom))}
   #restbar .in,#resume .in{padding-left:14px;padding-right:14px}
   .page{padding:18px 14px 140px}
   .toprow{flex-wrap:wrap;align-items:flex-start}
@@ -351,7 +362,7 @@ tr:hover .sdel,.sdel:focus{opacity:1}
 @media print{
   @page{size:A4;margin:10mm}
   html,body{background:#fff;height:auto;overflow:visible}
-  #app,#modal,#toast,#restbar,#resume{display:none!important}
+  #app,#modal,#toast,#restbar,#resume,#holdbar{display:none!important}
   #printRoot{display:block}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -374,6 +385,11 @@ tr:hover .sdel,.sdel:focus{opacity:1}
   <span class="muted">Rest</span><span class="t num" id="restT">0:00</span>
   <div class="track"><div class="fill" id="restFill"></div></div>
   <button class="btn" data-act="rest-minus">-15s</button><button class="btn" data-act="rest-plus">+15s</button><button class="btn" data-act="rest-skip">Skip</button>
+</div></div>
+<div id="holdbar"><div class="in">
+  <span class="muted" id="holdN">Hold</span><span class="t num" id="holdT">0:00</span>
+  <div class="track"><div class="fill" id="holdFill"></div></div>
+  <button class="btn primary" data-act="hold-done" id="holdGo">Done</button><button class="btn" data-act="hold-cancel">Cancel</button>
 </div></div>
 <div id="modal"></div>
 <div id="toast"></div>
@@ -676,6 +692,7 @@ const S = {
   custom: [], templates: [], history: [], active: null,
   view: 'workout', viewArg: null, ed: null,
   rest: null, // {end, total}
+  hold: null, // {ei, si, start, total}: a hold timer running for a set
   exFilter: 'All', exSearch: '',
   skills: {status: {}, t: {}}, skBranch: (() => { try { return localStorage.getItem('repped-sk-branch') || 'hpush'; } catch (e) { return 'hpush'; } })(),
   print: {series: [], repeat: 1, last: true, extraSets: 1, extraEx: 1, title: '', number: true},
@@ -1042,7 +1059,7 @@ function saveActiveSoon(){
   activeTimer = setTimeout(() => { if (S.active) writeJSON('active.json', S.active).catch(() => {}); }, 400);
 }
 async function clearActive(){
-  clearTimeout(activeTimer); S.active = null; S.rest = null;
+  clearTimeout(activeTimer); S.active = null; S.rest = null; S.hold = null;
   try { localStorage.removeItem('repped-active-backup'); } catch (e) {}
   await removeFile('active.json');
 }
@@ -1122,7 +1139,7 @@ function newExerciseEntry(ex){
 function sessionFromTemplate(t){
   const now = new Date().toISOString();
   return {id: uid(), kind: 'session', name: t ? t.name : 'Workout', templateId: t ? t.id : null, start: now, notes: '',
-    exercises: t ? t.exercises.map(e => ({uid: uid(), exerciseId: e.exerciseId, name: exInfo(e.exerciseId, e).name, type: exInfo(e.exerciseId, e).type, rest: e.rest ?? S.settings.defaultRest, notes: e.notes || '',
+    exercises: t ? t.exercises.map(e => ({uid: uid(), exerciseId: e.exerciseId, name: exInfo(e.exerciseId, e).name, type: exInfo(e.exerciseId, e).type, rest: e.rest ?? S.settings.defaultRest, prep: e.prep || undefined, notes: e.notes || '',
       sets: e.sets.map(s => ({k: s.k || 'n', target: s.target ? {...s.target} : undefined}))})) : []};
 }
 const structureKey = doc => doc.exercises.map(e => e.exerciseId + ':' + e.sets.map(s => s.k || 'n').join('')).join('|');
@@ -1278,7 +1295,7 @@ function editorView(){
   const {mode, doc} = S.ed;
   const title = mode === 'template' ? 'Template name' : 'Workout name';
   let head = `<div class="edhead"><input class="wname" id="wname" value="${esc(doc.name)}" aria-label="${title}" placeholder="${title}">`;
-  if (mode === 'active') head += `<span class="clock num${doc.pausedAt ? ' paused' : ''}" id="elapsed">${fmtDur(wkElapsed(doc))}</span><button class="btn ghost pausebtn${doc.pausedAt ? ' on' : ''}" id="wkpause" data-act="wk-pause" title="Pause or resume the workout timer">${doc.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn green" data-act="finish">Finish</button>`;
+  if (mode === 'active') head += `<span class="clock num${doc.pausedAt ? ' paused' : ''}" id="elapsed">${fmtDur(wkElapsed(doc))}</span><button class="btn ghost pausebtn${doc.pausedAt ? ' on' : ''}" id="wkpause" data-act="wk-pause" title="Pause or resume the workout timer">${doc.pausedAt ? 'Resume' : 'Pause'}</button>${finBtn(doc)}`;
   else if (mode === 'template') head += `<button class="btn ghost" data-act="ed-cancel">Cancel</button><button class="btn green" data-act="tpl-save">Save template</button>`;
   else head += `<button class="btn ghost" data-act="ed-cancel">Cancel</button><button class="btn green" data-act="past-save">Save workout</button>`;
   head += `</div>`;
@@ -1322,7 +1339,9 @@ function exerciseBlock(e, ei, mode){
       const ph = mode === 'template' ? '' : placeholderFor(e, si, f);
       return `<td><input class="sin" data-f="${f}" inputmode="decimal" value="${esc(fmtField(f, vals[f]))}" placeholder="${esc(ph != null ? fmtField(f, ph) : (f === 't' ? 'm:ss' : ''))}" aria-label="${f}"></td>`;
     }).join('');
-    const check = mode === 'template' ? '' : `<td><button class="chk" data-act="set-done" aria-label="Mark set done">✓</button></td>`;
+    const holdOn = S.hold && S.hold.ei === ei && S.hold.si === si;
+    const hold = mode === 'active' && e.type === 'time' ? `<td><button class="hbtn${holdOn ? ' on' : ''}" data-act="set-hold" title="${holdOn ? 'Stop the hold timer' : 'Start a timer for this hold (it counts down from the time set, or up if there isn\'t one). The rest timer starts when it ends'}" aria-label="Hold timer">${holdOn ? '■' : '▶'}</button></td>` : '';
+    const check = mode === 'template' ? '' : `${hold}<td><button class="chk" data-act="set-done" aria-label="Mark set done">✓</button></td>`;
     return `<tr data-si="${si}" class="${s.done ? 'done' : ''}"><td><button class="kind ${k}" data-act="set-kind" title="Click to change: normal, warm-up, drop set, failure">${label}</button></td>
       <td class="prev l" data-act="set-prev" title="${p ? 'Click to copy' : ''}">${p ? esc(setText(e.type, p)) : '<span class="dim">-</span>'}</td>${inputs}${check}<td><button class="sdel" data-act="set-del" aria-label="Delete set">✕</button></td></tr>`;
   }).join('');
@@ -1330,18 +1349,19 @@ function exerciseBlock(e, ei, mode){
   const restLabel = e.rest ? fmtDur(e.rest) : 'off';
   return `<div class="exb" data-ei="${ei}">
     <div class="exh"><div class="exn" data-act="ex-detail">${SK_FOR_EX.has(e.exerciseId) ? `<span class="g g-${SK_FOR_EX.get(e.exerciseId).grade} exg" title="Skill tree grade ${SK_FOR_EX.get(e.exerciseId).grade}">${gradeLabel(SK_FOR_EX.get(e.exerciseId).grade)}</span>` : ''}${esc(e.name)}<small>${esc(TYPES[e.type].label)}</small></div>
+      ${e.type === 'time' ? `<button class="ibtn" data-act="ex-prep" title="A get-ready countdown before each hold (up to a minute), ending with a loud ding">Prep ${e.prep ? fmtDur(e.prep) : 'off'}</button>` : ''}
       <button class="ibtn" data-act="ex-rest" title="Rest timer after each set">Rest ${restLabel}</button>
       <button class="ibtn" data-act="ex-note">${e.notes ? 'Note' : 'Add note'}</button>
       <button class="ibtn" data-act="ex-up" aria-label="Move up">↑</button><button class="ibtn" data-act="ex-down" aria-label="Move down">↓</button>
       <button class="ibtn" data-act="ex-swap">Replace</button>
       <button class="ibtn" data-act="ex-del" aria-label="Remove exercise">✕</button></div>
     ${e.notes || e._showNote ? `<textarea class="inp exnote" data-f="exnote" rows="1" placeholder="Note for this exercise">${esc(e.notes)}</textarea>` : ''}
-    <table class="sets"><thead><tr><th>Set</th><th class="l">Previous</th>${heads}${mode === 'template' ? '' : '<th>✓</th>'}<th></th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="sets"><thead><tr><th>Set</th><th class="l">Previous</th>${heads}${mode === 'active' && e.type === 'time' ? '<th>Hold</th>' : ''}${mode === 'template' ? '' : '<th>✓</th>'}<th></th></tr></thead><tbody>${rows}</tbody></table>
     <button class="addset" data-act="set-add">+ Add set</button>
   </div>`;
 }
 function rerenderEditor(){ const sc = $('#main').scrollTop; render(); $('#main').scrollTop = sc; }
-function edChanged(){ if (S.ed?.mode === 'active') saveActiveSoon(); }
+function edChanged(){ if (S.ed?.mode === 'active') { saveActiveSoon(); syncFin(); } }
 function readField(f, raw, type){
   if (raw.trim() === '') return null;
   if (f === 't') return parseDur(raw, type === 'cardio');
@@ -1365,7 +1385,15 @@ async function editorClick(btn){
   const exb = btn.closest('.exb'), ei = exb ? +exb.dataset.ei : -1, e = doc.exercises[ei];
   const tr = btn.closest('tr'), si = tr ? +tr.dataset.si : -1;
   switch (act){
-    case 'set-done': toggleDone(e, si, tr); break;
+    case 'set-done': if (S.hold && S.hold.ei === ei && S.hold.si === si) S.hold = null; toggleDone(e, si, tr); break;
+    case 'set-hold': {
+      if (S.hold && S.hold.ei === ei && S.hold.si === si){ endHold(true); break; }
+      const inp = tr.querySelector('.sin[data-f="t"]'), typed = inp && inp.value.trim() ? parseDur(inp.value) : null;
+      const sec = typed || e.sets[si].t || placeholderFor(e, si, 't') || 0;
+      if (e.sets[si].done){ e.sets[si].done = false; tr.classList.remove('done'); }
+      S.rest = null; unlockAudio();
+      S.hold = {ei, si, start: Date.now() + (e.prep || 0) * 1000, prep: e.prep || 0, total: sec, name: e.name, n: e.sets.slice(0, si + 1).filter(x => (x.k || 'n') !== 'w').length};
+      edChanged(); rerenderEditor(); updateBars(); break; }
     case 'set-kind': { const order = ['n','w','d','f']; const s = e.sets[si]; s.k = order[(order.indexOf(s.k || 'n') + 1) % 4]; edChanged(); rerenderEditor(); break; }
     case 'set-prev': { const p = prevFor(e, si); if (!p) break; const s = e.sets[si];
       if (mode === 'template'){ s.target = {}; for (const [f] of TYPES[e.type].cols) if (p[f] != null) s.target[f] = p[f]; }
@@ -1381,6 +1409,8 @@ async function editorClick(btn){
     case 'ex-up': if (ei > 0){ [doc.exercises[ei - 1], doc.exercises[ei]] = [doc.exercises[ei], doc.exercises[ei - 1]]; edChanged(); rerenderEditor(); } break;
     case 'ex-down': if (ei < doc.exercises.length - 1){ [doc.exercises[ei + 1], doc.exercises[ei]] = [doc.exercises[ei], doc.exercises[ei + 1]]; edChanged(); rerenderEditor(); } break;
     case 'ex-note': e._showNote = true; rerenderEditor(); $(`.exb[data-ei="${ei}"] .exnote`)?.focus(); break;
+    case 'ex-prep': { const v = await promptBox(`Get ready before each ${e.name} hold`, 'Seconds (or m:ss), up to a minute. Use 0 to turn it off.', String(e.prep || 0));
+      if (v != null){ const sec = Math.max(0, Math.min(60, parseDur(v) ?? (parseInt(v, 10) || 0))); e.prep = sec || undefined; edChanged(); rerenderEditor(); } break; }
     case 'ex-rest': { const v = await promptBox(`Rest after each ${e.name} set`, 'Minutes:seconds, e.g. 1:30. Use 0 to turn it off.', fmtDur(e.rest || 0));
       if (v != null){ const sec = parseDur(v); e.rest = sec || 0; edChanged(); rerenderEditor(); } break; }
     case 'ex-swap': { const picked = await pickExercises(false); if (picked?.length){ const ex = picked[0];
@@ -1391,7 +1421,7 @@ async function editorClick(btn){
       $('#main').scrollTop = $('#main').scrollHeight; } break; }
     case 'wk-pause': togglePause(); break;
     case 'finish': finishWorkout(); break;
-    case 'discard': if (await confirmBox('Discard this workout?', 'Nothing from it will be saved.', 'Discard')){ await clearActive(); S.ed = null; go('workout'); toast('Workout discarded'); } break;
+    case 'discard': if (await confirmBox(anyDone(S.active) ? 'Discard this workout?' : 'Cancel this workout?', 'Nothing from it will be saved.', anyDone(S.active) ? 'Discard' : 'Cancel workout')){ S.hold = null; await clearActive(); S.ed = null; go('workout'); toast('Workout discarded'); } break;
     case 'tpl-save': saveTemplateFromEditor(); break;
     case 'past-save': savePastFromEditor(); break;
     case 'ed-cancel': S.ed = null; go(mode === 'past' ? 'history' : 'workout'); break;
@@ -1422,6 +1452,10 @@ function editorKey(ev){
   const ni = next?.querySelector('.sin'); if (ni){ ni.focus(); ni.select(); }
 }
 
+// Finish, or Cancel workout while no set has been ticked (nothing to save)
+const anyDone = doc => doc.exercises.some(e => e.sets.some(s => s.done));
+const finBtn = doc => anyDone(doc) ? '<button class="btn green" data-act="finish" id="wkfin">Finish</button>' : '<button class="btn ghost danger" data-act="discard" id="wkfin" title="No sets ticked yet, so there\'s nothing to save">Cancel workout</button>';
+function syncFin(){ const b = $('#wkfin'); if (b && S.active && S.ed?.mode === 'active' && (b.dataset.act === 'finish') !== anyDone(S.active)) b.outerHTML = finBtn(S.active); }
 async function finishWorkout(){
   const doc = S.active;
   const unticked = doc.exercises.reduce((n, e) => n + e.sets.filter(s => !s.done && TYPES[e.type].cols.some(([f]) => s[f] != null)).length, 0);
@@ -1432,7 +1466,7 @@ async function finishWorkout(){
     if (!r) return; countUnticked = r === 'count';
   }
   const out = clone(doc);
-  out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, notes: e.notes || '',
+  out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
     sets: e.sets.filter(s => s.done || (countUnticked && TYPES[e.type].cols.some(([f]) => s[f] != null)))
       .map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d']) if (s[f] != null) o[f] = s[f]; return o; })}))
     .filter(e => e.sets.length);
@@ -1454,7 +1488,7 @@ async function finishWorkout(){
   if (updateTpl){
     const nt = clone(t);
     nt.exercises = doc.exercises.map(e => { const old = t.exercises.find(x => x.exerciseId === e.exerciseId);
-      return {exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, notes: e.notes || '', sets: e.sets.map((s, i) => ({k: s.k || 'n', target: old?.sets[i]?.target}))}; });
+      return {exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '', sets: e.sets.map((s, i) => ({k: s.k || 'n', target: old?.sets[i]?.target}))}; });
     nt._file = t._file; await saveTemplate(nt);
   }
   await clearActive(); S.ed = null;
@@ -1474,7 +1508,7 @@ async function autoEndWorkout(){
   S._autoEnding = true;
   try {
     const doc = S.active, out = clone(doc), any = doc.exercises.some(e => e.sets.some(x => x.done));
-    out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, notes: e.notes || '',
+    out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
       sets: (any ? e.sets.filter(x => x.done) : e.sets).map(x => { const o = {k: x.k || 'n'}; for (const f of ['w','r','t','d']) if (x[f] != null) o[f] = x[f]; return o; })}))
       .filter(e => e.sets.length);
     const start = new Date(doc.start).getTime();
@@ -1494,7 +1528,7 @@ async function saveTemplateFromEditor(){
   const d = S.ed.doc; d.name = (d.name || '').trim();
   if (!d.name){ toast('Give the template a name'); $('#wname').focus(); return; }
   const t = {id: d.id || uid(), kind: 'template', name: d.name, notes: d.notes || '', order: d.order, _file: d._file,
-    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, notes: e.notes || '',
+    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, prep: e.prep || undefined, notes: e.notes || '',
       sets: e.sets.map(s => { const o = {k: s.k || 'n'}; if (s.target && Object.keys(s.target).length) o.target = s.target; return o; })}))};
   if (t.order == null) t.order = S.templates.length + 1;
   try { await saveTemplate(t); } catch (e) { return; }
@@ -1507,7 +1541,7 @@ async function savePastFromEditor(){
   const start = new Date(`${date}T${time}`);
   const out = {id: d.id || uid(), kind: 'session', name: (d.name || 'Workout').trim(), templateId: d.templateId || null, notes: d.notes || '', _file: d._file,
     start: start.toISOString(), end: new Date(+start + mins * 60000).toISOString(), durationSec: Math.round(mins * 60), logged: d.logged || 'manual',
-    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, notes: e.notes || '',
+    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
       sets: e.sets.filter(s => s.done || TYPES[e.type].cols.some(([f]) => s[f] != null)).map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d']) if (s[f] != null) o[f] = s[f]; return o; })}))
       .filter(e => e.sets.length)};
   if (!out.exercises.length){ toast('Fill in at least one set'); return; }
@@ -1618,7 +1652,7 @@ async function openSession(id){
     [['Delete', 'del', 'ghost danger'], ['Save as template', 'tpl', 'ghost'], ['Edit', 'edit', ''], ['Close', null, 'red']], true);
   if (r === 'edit'){ const d = clone(h); d.exercises.forEach(e => { e.uid = uid(); e.sets.forEach(s => s.done = true); }); S.ed = {mode: 'past', doc: d}; go('editor'); }
   else if (r === 'tpl'){ const name = await promptBox('Template name', '', h.name); if (name){ const t = {id: uid(), name, notes: '', order: S.templates.length + 1,
-      exercises: h.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, notes: e.notes || '', sets: e.sets.map(s => ({k: s.k || 'n'}))}))};
+      exercises: h.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, prep: e.prep || undefined, notes: e.notes || '', sets: e.sets.map(s => ({k: s.k || 'n'}))}))};
       await saveTemplate(t); toast('Template saved'); } }
   else if (r === 'del'){ if (await confirmBox('Delete this workout?', `${h.name}, ${fmtDateLong(h.start)}. This deletes its file from the folder.`, 'Delete')){ await deleteSession(h); render(); toast('Workout deleted'); } }
 }
@@ -1993,6 +2027,20 @@ function togglePause(){
   const b = $('#wkpause'); if (b){ b.textContent = d.pausedAt ? 'Resume' : 'Pause'; b.classList.toggle('on', !!d.pausedAt); }
   const c = $('#elapsed'); if (c) c.classList.toggle('paused', !!d.pausedAt);
 }
+/* Hold timer for time exercises: counts down from the set's time (or counts up if it has none). When it ends
+   the time is filled in, the set is ticked, and the exercise's rest timer starts. */
+function endHold(keep){
+  const h = S.hold; if (!h) return; S.hold = null;
+  const doc = S.active, e = doc && doc.exercises[h.ei], s = e && e.sets[h.si];
+  if (keep && s){
+    const ran = Math.round((Date.now() - h.start) / 1000);
+    s.t = h.total ? (ran >= h.total ? h.total : ran) : ran;
+    if (s.t > 0){ s.done = true; if (e.rest > 0) startRest(e.rest); }
+    saveActiveSoon();
+  }
+  if (S.view === 'editor' && S.ed?.mode === 'active') rerenderEditor();
+  updateBars();
+}
 function startRest(sec){ S.rest = {end: Date.now() + sec * 1000, total: sec}; if (S.active && S.active.pausedAt) S.rest.left = sec * 1000; updateBars(); }
 let audioCtx;
 function unlockAudio(){
@@ -2015,8 +2063,35 @@ function beep(){
       const t = audioCtx.currentTime + d; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .18); o.start(t); o.stop(t + .2); });
   } catch (e) {}
 }
+function ding(){
+  if (!S.settings.sound) { buzz(); return; }
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const comp = audioCtx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 8; comp.connect(audioCtx.destination);
+    [0, .38].forEach(d => [[1568, 1], [3136, .45], [4704, .2]].forEach(([f, v]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(comp);
+      const t = audioCtx.currentTime + d; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1); o.start(t); o.stop(t + 1.15); }));
+  } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate([400, 120, 400]); } catch (e) {}
+}
 function buzz(){ try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {} }
 function updateBars(){
+  const hb = $('#holdbar');
+  if (S.hold && S.active){
+    const h = S.hold, ran = (Date.now() - h.start) / 1000;
+    if (ran < 0){        // getting ready
+      hb.classList.add('on', 'prep'); $('#holdGo').textContent = 'Start now'; $('#holdN').textContent = `Get ready: ${h.name}, set ${h.n}`;
+      $('#holdT').textContent = fmtDur(Math.ceil(-ran)); $('#holdFill').style.width = (100 * (1 - -ran / h.prep)) + '%';
+      return finishBars();
+    }
+    if (h.prep && !h.dinged){ h.dinged = true; ding(); hb.classList.remove('prep'); }
+    $('#holdGo').textContent = 'Done';
+    if (h.total && ran >= h.total){ beep(); buzz(); toast('Hold done'); endHold(true); }
+    else { hb.classList.add('on'); $('#holdN').textContent = `Hold: ${h.name}, set ${h.n}${h.total ? '' : ' (counting up)'}`;
+      $('#holdT').textContent = fmtDur(h.total ? Math.ceil(h.total - ran) : Math.floor(ran)); $('#holdFill').style.width = h.total ? (100 * ran / h.total) + '%' : '100%'; }
+  } else hb.classList.remove('on', 'prep');
+  finishBars();
+}
+function finishBars(){
   const rb = $('#restbar');
   if (S.rest && S.active){
     const left = (S.rest.left != null ? S.rest.left : S.rest.end - Date.now()) / 1000;
@@ -2093,6 +2168,8 @@ document.addEventListener('click', async ev => {
     case 'rest-minus': if (S.rest){ S.rest.end -= 15000; S.rest.total = Math.max(1, S.rest.total - 15); updateBars(); } break;
     case 'rest-plus': if (S.rest){ S.rest.end += 15000; S.rest.total += 15; updateBars(); } break;
     case 'rest-skip': S.rest = null; updateBars(); break;
+    case 'hold-done': if (S.hold && Date.now() < S.hold.start){ S.hold.start = Date.now(); updateBars(); } else endHold(true); break;
+    case 'hold-cancel': S.hold = null; if (S.view === 'editor' && S.ed?.mode === 'active') rerenderEditor(); updateBars(); break;
     case 'pr-add': S.print.series.push(b.dataset.id); render(); break;
     case 'pr-del': S.print.series.splice(+b.dataset.i, 1); render(); break;
     case 'pr-up': { const i = +b.dataset.i, s = S.print.series; if (i > 0){ [s[i - 1], s[i]] = [s[i], s[i - 1]]; render(); } break; }
@@ -2132,7 +2209,7 @@ document.addEventListener('change', ev => { if (ev.target.id === 'bk-file'){ con
 window.addEventListener('beforeunload', ev => { if (S.active){ try { localStorage.setItem('repped-active-backup', JSON.stringify({dir: S.dirName, session: S.active})); } catch (e) {} } });
 
 /* ---------------- start up ---------------- */
-const BUILD = '2026-12-02.1801';
+const BUILD = '2026-12-04.1553';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // when you're online, look for a newer copy; it's used the next time nothing is in progress
