@@ -218,6 +218,7 @@ tr:hover .sdel,.sdel:focus{opacity:1}
 .plist .qcat{display:block;margin:0;font-size:11.5px;color:var(--dim)}
 .plist .skst.nx{color:var(--blue,#6f9bff);text-align:right;max-width:46%}
 .g-none{background:#3f454e;color:#a3aab4}
+.sin.sform{width:100%;min-width:96px;padding:6px 4px;background:var(--panel2);color:var(--chalk);border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
 .plist .pn{flex:1;min-width:0}
 .plist .pn .skst{margin-left:6px;font-size:11px}
 .plist label small{color:var(--dim);margin-left:auto;font-size:12px}
@@ -456,6 +457,7 @@ const TYPES = {
   bw:     {label:'Bodyweight (added kg optional)', cols:[['w','+kg'], ['r','Reps']]},
   reps:   {label:'Reps only', cols:[['r','Reps']]},
   time:   {label:'Time or hold', cols:[['t','Time']]},
+  form:   {label:'Form check', cols:[['f','Form'], ['t','Time']]},
   cardio: {label:'Distance and time', cols:[['d','km'], ['t','Time']]},
 };
 const CATS = ['Skills','Chest','Back','Shoulders','Arms','Legs','Core','Neck','Cardio','Mobility','Other'];
@@ -496,23 +498,27 @@ const TREES = [['cal', 'Calisthenics', ['hpush','vpush','hpull','vpull','core','
 const treeOf = br => (TREES.find(t => t[2].includes(br)) || TREES[0])[0];
 const SKLEVELS = ['Not yet', 'Unlocked', 'In progress', 'Mastered'];
 const SKILL_DATA = {
-flexu: `Shoulder Dislocations|F|1-2 weeks|D|Shoulders, chest|Holding a band or broomstick wide, lift it over your head and behind you and back with straight arms.|Shoulder Dislocations
-Cat Cow|F|About 1 week|D|Spine|On hands and knees, slowly round the back up, then let it sink and look up.|Cat Cow
-Wrist Rocks|F|1-2 weeks|D|Wrists, forearms|On hands and knees, rock forward and back over the hands, fingers forward, then sideways, then back.|Wrist Rocks
-Puppy Pose|D|2-4 weeks|I|Shoulders, lats, upper back|Kneeling, walk the hands forward and sink the chest towards the floor with the hips over the knees.|Puppy Pose
-Narrow Dislocations|D|1-2 months|D|Shoulders, chest|Shoulder dislocations with the hands only a little wider than the shoulders.|Narrow Shoulder Dislocations
+flexu: `Shoulder Dislocations|F|About 1 week|D|Shoulders, chest|Holding a band or broomstick wide, lift it over your head and behind you and back with straight arms.|Shoulder Dislocations
+Cat Cow|F|A few days|D|Spine|On hands and knees, slowly round the back up, then let it sink and look up.|Cat Cow
+Wrist Rocks|F|About 1 week|D|Wrists, forearms|On hands and knees, rock forward and back over the hands, fingers forward, then sideways, then back.|Wrist Rocks
+Puppy Pose|D|1-2 weeks|I|Shoulders, lats, upper back|Kneeling, walk the hands forward and sink the chest towards the floor with the hips over the knees.|Puppy Pose
+Narrow Dislocations|D|2-4 weeks|D|Shoulders, chest|Shoulder dislocations with the hands closer together.|Narrow Shoulder Dislocations
+Doorway Chest Stretch|D|1-2 weeks|I|Chest, front delts|Forearms on a doorframe, step through until you feel it across the chest.|Doorway Chest Stretch
 Tabletop Hold|D|1-2 weeks|I|Shoulders, chest, hip flexors|Sitting with hands behind you, lift the hips until the body is flat like a table, head back.|Tabletop Hold
-Wall Shoulder Flexion|C|1-3 months|I|Shoulders, lats, upper back|Back and bum against a wall, arms overhead: get the backs of the hands flat on the wall without the ribs flaring.|Wall Shoulder Flexion
-Reverse Wrist Plank|C|1-2 months|I|Wrists, forearms|Push-up position with the fingers pointing back at your feet, shoulders over the hands.|Reverse Wrist Plank
-Full Bridge|C|1-3 months|I|Shoulders, spine, hip flexors|From your back, press up into a bridge with straight arms.|Full Bridge
-German Hang|C|1-3 months|I|Shoulders, chest, biceps|On rings or a bar, turn through to hang with the arms behind you and let the shoulders open.|German Hang
-Reverse Prayer|B|2-4 months|I|Shoulders, wrists|Palms together behind your back, fingers pointing up between the shoulder blades.|Reverse Prayer
-Straight Leg Bridge|B|3-6 months|I|Shoulders, spine|A full bridge with straight legs and the shoulders pushed over the hands.|Straight Leg Bridge
-Wall Walk Down Bridge|B|3-6 months|D|Spine, shoulders|Standing a step from a wall, walk your hands down it into a bridge and back up.|Wall Walk Down Bridge
-Stand to Bridge|A|6-12 months|D|Spine, shoulders, hip flexors|From standing, arch back slowly, put the hands down into a bridge and stand back up.|Stand to Bridge
-Chest Stand|A|1-2 years|I|Spine, shoulders|Chest and chin on the floor, legs raised up and over in a deep back bend.|Chest Stand
-Hands to Heels Bridge|S|2-3 years|I|Spine, shoulders|A bridge so deep the hands hold the ankles.|Hands to Heels Bridge
-Elbow Bridge|SS|3-5 years|I|Spine, shoulders|A bridge on the forearms, the hands holding the heels.|Elbow Bridge`,
+Wall Shoulder Flexion|C|3-6 weeks|I|Shoulders, lats, upper back|Back and bum against a wall, arms overhead: get the backs of the hands to the wall without the ribs flaring.|Wall Shoulder Flexion
+Reverse Wrist Plank|C|3-6 weeks|I|Wrists, forearms|Push-up position with the fingers pointing back at your feet.|Reverse Wrist Plank
+Full Bridge|C|1-2 months|I|Shoulders, spine, hip flexors|From your back, press up into a bridge.|Full Bridge
+German Hang|C|1-2 months|I|Shoulders, chest, biceps|On rings or a bar, turn through to hang with the arms behind you and let the shoulders open.|German Hang
+Reverse Prayer|B|1-2 months|I|Shoulders, wrists|Hands together behind your back, fingers pointing up between the shoulder blades.|Reverse Prayer
+Straight Leg Bridge|B|2-3 months|I|Shoulders, spine|A full bridge with straight legs.|Straight Leg Bridge
+Wall Walk Down Bridge|B|2-3 months|D|Spine, shoulders|Standing a step from a wall, walk your hands down it into a bridge and back up.|Wall Walk Down Bridge
+Stand to Bridge|A|4-8 months|D|Spine, shoulders, hip flexors|From standing, arch back slowly, put the hands down into a bridge and stand back up.|Stand to Bridge
+Chest Stand|A|6-12 months|I|Spine, shoulders|Chest and chin on the floor, legs raised up and over in a deep back bend.|Chest Stand
+Hands to Heels Bridge|A|6-12 months|I|Spine, shoulders|A bridge deep enough to hold the heels.|Hands to Heels Bridge
+Close Grip Dislocate|S|1-2 years|D|Shoulders, chest|Shoulder dislocations with straight arms and the hands only shoulder width apart.|Close Grip Dislocate
+Elbow Bridge|S|1-2 years|I|Spine, shoulders|A bridge on the forearms with the hands holding the heels.|Elbow Bridge
+Forearm Scorpion|S|1-2 years|I|Spine, shoulders, core|Balanced on the forearms, bend the back until the feet come down towards the head.|Forearm Scorpion
+Full Chest Stand|SS|2-4 years|I|Spine, shoulders|A chest stand so deep the feet rest on the head.|Full Chest Stand`,
 flexl: `Forward Fold|F|1-2 weeks|I|Hamstrings, calves, lower back|Standing with straight legs, fold forward and touch the floor.|Forward Fold
 Leg Swings|F|About 1 week|D|Hips, hamstrings|Holding something for balance, swing a straight leg forward and back, higher each time.|Leg Swings
 Deep Squat Hold|F|1-2 weeks|I|Hips, ankles, adductors|Heels down, hips below the knees, chest up.|Deep Squat Hold
@@ -670,10 +676,54 @@ Elevated Shrimp Squat|S|2-3 years|D|Quads, glutes|An advanced shrimp squat stand
 Single Leg Sissy Squat|S|2-3 years|D|Quads|A sissy squat on one leg.|Single Leg Sissy Squat
 Single Leg Nordic Curl|SS|3-5 years|D|Hamstrings|A full Nordic curl on one leg.|Single Leg Nordic Curl`,
 };
+// flexibility skills are checked by form, not by how long they're held: name | beginner | standard | advanced
+const FORMS = Object.fromEntries(`Shoulder Dislocations|Stick or band very wide, elbows can soften|Straight arms all the way round, grip about twice shoulder width|Slow and straight-armed with the grip just outside one and a half shoulder widths
+Cat Cow|Small movement, hands under the shoulders|Full rounding and arching, moving one part of the spine at a time|Slow and full range with the hips staying still
+Wrist Rocks|Weight mostly on the knees, fingers forward|Fingers forward, sideways and back, shoulders over the hands|Shoulders past the hands in every direction
+Puppy Pose|Hips high, forehead on the floor|Chest close to the floor, arms straight, hips over the knees|Chest on the floor with the arms straight
+Narrow Dislocations|Grip about one and a half shoulder widths|Grip a little wider than the shoulders, arms straight|Grip at shoulder width, slow and straight-armed
+Doorway Chest Stretch|Elbows below shoulder height, small step through|Elbows at shoulder height, step through until you feel the chest|Arms straight and higher, a deep step through
+Tabletop Hold|Hips lifted with bent arms|Body flat from shoulders to knees, arms straight|Flat body, fingers pointing back, chest pushed open
+Wall Shoulder Flexion|Thumbs to the wall|Backs of the hands on the wall with the ribs down|Arms straight on the wall with the lower back flat
+Reverse Wrist Plank|On the knees, fingers back|Full plank on the toes, fingers back|Shoulders leaning past the hands
+Full Bridge|Bent arms or head on the floor|Straight arms, hips high|Straight arms with the shoulders over the hands
+German Hang|Feet on the floor, easing into it|Feet off the floor, hanging fully|Relaxed and low, moving in and out with control
+Reverse Prayer|Fists or fingertips together behind the back|Palms together, fingers pointing up|Palms flat together, hands up between the shoulder blades
+Straight Leg Bridge|Knees slightly bent|Legs straight, heels down|Legs straight, shoulders past the hands
+Wall Walk Down Bridge|Halfway down the wall|Down to a bridge and back up|Down and up with the hands finishing close to the feet
+Stand to Bridge|Onto a raised surface or with help|Down to the floor and back up with control|Down and back up with the hands landing close to the feet
+Chest Stand|Feet on a wall or knees bent|Legs up off the floor, chest and chin down|Feet over towards the head
+Hands to Heels Bridge|Fingertips near the heels|Hands touching the heels|Holding the ankles
+Close Grip Dislocate|Grip a hand's width outside the shoulders|Grip at shoulder width, arms straight|Shoulder width, slow, no shrug or bend at any point
+Elbow Bridge|Forearms down, hands well short of the feet|Forearms down, hands at the heels|Forearms down, holding the ankles
+Forearm Scorpion|Against a wall, feet walking down it|Freestanding, feet over the head|Freestanding, feet resting on the head
+Full Chest Stand|Feet over the head, well above it|Feet a hand's width from the head|Feet resting on the head
+Forward Fold|Fingertips to the floor with soft knees|Fingertips to the floor, legs straight|Chest to the legs
+Leg Swings|Small swings, holding on|Swings to hip height with a straight leg|Swings above hip height, controlled
+Deep Squat Hold|Heels raised or holding something|Heels down, hips below the knees|Heels down, chest upright, no hands
+Horse Stance|Higher stance|Thighs near parallel|Thighs parallel, back upright
+Half Split|Hands on blocks, back flat|Hands on the floor, leg straight, back flat|Chest to the knee
+Palms Flat Fold|Fingers flat on the floor|Palms flat by the feet|Palms flat behind the heels
+Straddle Fold|Hands forward, back flat|Forearms reaching far forward|Chest towards the floor with a flat back
+90/90 Hip Switch|Hands on the floor behind you|Switching with no hands|No hands, chest tall, knees to the floor
+Frog Pose|Knees moderately wide|Hips in line with the knees|Chest and hips low to the floor
+Seated Pike Fold|Hands to the shins|Chest to the thighs|Chest to the thighs with the hands past the feet
+Pancake|Hands far forward, back flat|Elbows on the floor|Chest close to the floor
+Front Split Hold|Hands on blocks, hips high|A low split with the hips square|Within a few centimetres of the floor
+Wide Split Hold|Hands on blocks, hips high|A low middle split, hips in line|Within a few centimetres of the floor
+Pike Compression Lift|One heel at a time|Both heels lift|Both heels lift and stay up, hands by the knees
+Standing Pike|Chest towards the knees|Head to the knees|Head past the knees, hands holding the ankles
+Full Front Split|Down with a cushion under the hips|Flat on the floor, hips square|Flat, hips square, back upright
+Chest Down Pancake|Chest on a cushion|Chest on the floor|Chest on the floor, arms reaching forward
+Full Middle Split|Hips on a cushion|Hips on the floor|Hips on the floor and the chest forward to the floor
+Front Oversplit|Front foot on a small block|Front foot on a block, hips down|A higher block, or both feet raised
+Standing Split|Hands on the floor, leg about halfway up|Leg close to vertical|Leg vertical, hands holding the standing ankle
+Middle Oversplit|Feet on low blocks|Feet on blocks, hips down|Feet on higher blocks`.split('\n').map(l => { const [n, ...f] = l.split('|'); return [n, f]; }));
+const FORMN = ['', 'Beginner', 'Standard', 'Advanced'];
 // prerequisite > unlocks (the Wings tree, plus places for the skills it lists without links)
 const SKILL_EDGES = `Shoulder Dislocations>Narrow Dislocations;Shoulder Dislocations>Puppy Pose;Puppy Pose>Wall Shoulder Flexion;Narrow Dislocations>German Hang;Cat Cow>Tabletop Hold;
-Tabletop Hold>Full Bridge;Wall Shoulder Flexion>Full Bridge;Full Bridge>Straight Leg Bridge;Full Bridge>Wall Walk Down Bridge;Wall Walk Down Bridge>Stand to Bridge;Straight Leg Bridge>Stand to Bridge;
-Straight Leg Bridge>Chest Stand;Stand to Bridge>Hands to Heels Bridge;Hands to Heels Bridge>Elbow Bridge;Wrist Rocks>Reverse Wrist Plank;Reverse Wrist Plank>Reverse Prayer;Narrow Dislocations>Reverse Prayer;
+Tabletop Hold>Full Bridge;Shoulder Dislocations>Doorway Chest Stretch;Doorway Chest Stretch>Tabletop Hold;Doorway Chest Stretch>German Hang;Wall Shoulder Flexion>Full Bridge;Full Bridge>Straight Leg Bridge;Full Bridge>Wall Walk Down Bridge;Wall Walk Down Bridge>Stand to Bridge;Straight Leg Bridge>Stand to Bridge;
+Straight Leg Bridge>Chest Stand;Stand to Bridge>Hands to Heels Bridge;Hands to Heels Bridge>Elbow Bridge;Narrow Dislocations>Close Grip Dislocate;German Hang>Close Grip Dislocate;Chest Stand>Forearm Scorpion;Hands to Heels Bridge>Forearm Scorpion;Chest Stand>Full Chest Stand;Elbow Bridge>Full Chest Stand;Wrist Rocks>Reverse Wrist Plank;Reverse Wrist Plank>Reverse Prayer;Narrow Dislocations>Reverse Prayer;
 Forward Fold>Palms Flat Fold;Palms Flat Fold>Seated Pike Fold;Seated Pike Fold>Standing Pike;Seated Pike Fold>Pike Compression Lift;Leg Swings>Half Split;Half Split>Front Split Hold;
 Front Split Hold>Full Front Split;Full Front Split>Front Oversplit;Full Front Split>Standing Split;Horse Stance>Straddle Fold;Straddle Fold>Pancake;Pancake>Chest Down Pancake;Straddle Fold>Wide Split Hold;
 Wide Split Hold>Full Middle Split;Frog Pose>Full Middle Split;Deep Squat Hold>90/90 Hip Switch;90/90 Hip Switch>Frog Pose;Full Middle Split>Middle Oversplit;Chest Down Pancake>Middle Oversplit;
@@ -713,7 +763,7 @@ for (const sk of SKILLS){
 }
 /* A skill that is a hold is always logged with a time, so the skill tree and your workouts agree
    (this also fixes an exercise saved as reps that the skill tree treats as a hold). */
-const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ const sk = SK_FOR_EX.get(e.id); if (sk && sk.iso && e.type !== 'time') e.type = 'time'; m.set(e.id, e); } return m; };
+const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ const sk = SK_FOR_EX.get(e.id); if (sk && treeOf(sk.branch) === 'flex') { if (e.type !== 'form') e.type = 'form'; } else if (sk && sk.iso && e.type !== 'time') e.type = 'time'; m.set(e.id, e); } return m; };
 // templates and the workout in progress take each exercise's current type (Reps or Time), keeping what fits
 function syncTypes(doc, keepLogged){
   if (!doc || !Array.isArray(doc.exercises)) return false;
@@ -722,7 +772,7 @@ function syncTypes(doc, keepLogged){
     const ex = EXI.get(e.exerciseId); if (!ex || ex.type === e.type || !TYPES[ex.type]) continue;
     if (keepLogged && e.sets.some(s => s.done)) continue;              // (sets already ticked off stay as they were logged)
     const ok = new Set(TYPES[ex.type].cols.map(c => c[0]));
-    e.sets.forEach(st => { for (const f of ['w','r','t','d']){ if (!ok.has(f)) delete st[f]; if (st.target && !ok.has(f)) delete st.target[f]; } });
+    e.sets.forEach(st => { for (const f of ['w','r','t','d','f']){ if (!ok.has(f)) delete st[f]; if (st.target && !ok.has(f)) delete st.target[f]; } });
     e.type = ex.type; changed = true;
   }
   return changed;
@@ -1124,7 +1174,7 @@ function lastSetsFor(exId, excludeId){
 }
 function lastDone(templateId){ return S.history.find(h => h.templateId === templateId); }
 const e1rm = (w, r) => (!w || !r) ? 0 : r === 1 ? w : w * (1 + r / 30);
-const noValues = s => ['w', 'r', 't', 'd'].every(f => s[f] == null);
+const noValues = s => ['w', 'r', 't', 'd', 'f'].every(f => s[f] == null);
 function setText(type, s){
   if (!s) return '';
   if (noValues(s)) return '(null)';        // (a set saved with nothing in it, e.g. from a workout that ended by itself)
@@ -1133,6 +1183,7 @@ function setText(type, s){
     case 'bw': return s.w ? `+${fmtKg(s.w)} kg × ${s.r ?? ''}` : (s.r != null ? `${s.r} reps` : '');
     case 'reps': return s.r != null ? `${s.r} reps` : '';
     case 'time': return fmtDur(s.t);
+    case 'form': return [s.f ? FORMN[s.f] : '', s.t ? fmtDur(s.t) : ''].filter(Boolean).join(', ');
     case 'cardio': return [s.d != null ? `${fmtNum(s.d)} km` : '', s.t != null ? fmtDur(s.t) : ''].filter(Boolean).join(' in ');
   }
   return '';
@@ -1154,11 +1205,12 @@ function topMetric(type, sets){
     else if (type === 'bw') v = Math.max(v, s.w ? e1rm(s.w, s.r) : 0) || Math.max(v, s.r || 0);
     else if (type === 'reps') v = Math.max(v, s.r || 0);
     else if (type === 'time') v = Math.max(v, s.t || 0);
+    else if (type === 'form') v = Math.max(v, s.f || 0);
     else if (type === 'cardio') v = Math.max(v, s.d || 0);
   }
   return v;
 }
-const metricLabel = {wr:'Estimated 1 rep max (kg)', bw:'Best set', reps:'Most reps', time:'Longest set', cardio:'Longest distance (km)'};
+const metricLabel = {form:'Best form (1 beginner, 2 standard, 3 advanced)', wr:'Estimated 1 rep max (kg)', bw:'Best set', reps:'Most reps', time:'Longest set', cardio:'Longest distance (km)'};
 function findPRs(session){
   const prs = [];
   for (const e of session.exercises){
@@ -1223,7 +1275,7 @@ const ICON = {
   print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
 };
-const NAV = [['workout','Workout'], ['skills','Skill tree'], ['history','History'], ['exercises','Exercises'], ['print','Print sheets'], ['settings','Settings']];
+const NAV = [['workout','Workout'], ['skills','Skill tree'], ['history','History'], ['exercises','Exercises'], ['settings','Settings']];
 
 function renderRail(){
   const navKey = S.view === 'editor' ? (S.ed?.mode === 'past' ? 'history' : 'workout') : S.view === 'exercise' ? 'exercises' : S.view;
@@ -1241,7 +1293,7 @@ function render(){
   if (!S.dir || (!S.connected && !S.templates.length && !S.history.length)) { m.innerHTML = connectView(); updateBars(); return; }
   const v = S.view;
   m.innerHTML = v === 'workout' ? workoutView() : v === 'history' ? historyView() : v === 'exercises' ? exercisesView()
-    : v === 'exercise' ? exerciseDetailView(S.viewArg) : v === 'print' ? printView() : v === 'settings' ? settingsView() : v === 'skills' ? skillsView()
+    : v === 'exercise' ? exerciseDetailView(S.viewArg) : v === 'settings' ? settingsView() : v === 'skills' ? skillsView()
     : v === 'editor' && S.ed ? editorView() : workoutView();
   if (v === 'print') renderPrintPreview();
   if (v === 'exercises') { const s = $('#exsearch'); if (s && S._refocusSearch){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); S._refocusSearch = false; } }
@@ -1276,7 +1328,6 @@ async function pickFolder(){
     const h = await window.showDirectoryPicker({id: 'repped', mode: 'readwrite'});
     S._connectError = '';
     await connectHandle(h);
-    if (!S.templates.length && !S.history.length) await offerStarters();
     S.view = S.active ? 'editor' : 'workout';
     if (S.active) S.ed = {mode: 'active', doc: S.active};
     render(); openPending();
@@ -1310,7 +1361,6 @@ function workoutView(){
   return `<div class="page">
     <div class="toprow"><div><h1>Workout</h1><p class="sub">${thisWeek} workout${thisWeek === 1 ? '' : 's'} so far this week</p></div></div>
     ${S.active ? '' : `<div class="startbar"><div class="grow"><h3>Quick start</h3><p>Start with nothing and add exercises as you go.</p></div><button class="btn red big" data-act="start-empty">Start an empty workout</button></div>`}
-    ${missingStarters().length && !S.settings.hideStarterOffer ? `<div class="startbar" style="border-left-color:var(--blue);margin-top:-20px"><div class="grow"><h3>Add your ${andList(missingStarters().map(t => esc(t.name)))} template${missingStarters().length > 1 ? 's' : ''}</h3><p>Set up from your Strong routines. You can edit them after.</p></div><button class="btn ghost" data-act="starters-hide">Not now</button><button class="btn" data-act="starters-add">Add</button></div>` : ''}
     <div class="sechead"><h2>Templates</h2><button class="btn" data-act="tpl-new">New template</button></div>
     ${cards ? `<div class="tgrid">${cards}</div>` : `<div class="empty">No templates yet. A template is a workout you repeat, like Upper Body or Cardio.<br><button class="btn red" data-act="tpl-new">Create a template</button></div>`}
   </div>`;
@@ -1374,7 +1424,7 @@ function placeholderFor(e, si, f){
   const p = prevFor(e, si);
   return p && p[f] != null ? p[f] : null;
 }
-function fmtField(f, v, type){ return v == null ? '' : f === 't' ? fmtDur(v) : f === 'd' || f === 'w' ? fmtNum(v) : String(v); }
+function fmtField(f, v, type){ return v == null ? '' : f === 'f' ? FORMN[v] || '' : f === 't' ? fmtDur(v) : f === 'd' || f === 'w' ? fmtNum(v) : String(v); }
 function exerciseBlock(e, ei, mode){
   const cols = TYPES[e.type].cols;
   if (!S.ed.prevCache) S.ed.prevCache = {};
@@ -1386,10 +1436,12 @@ function exerciseBlock(e, ei, mode){
     const p = prevFor(e, si);
     const inputs = cols.map(([f]) => {
       const ph = mode === 'template' ? '' : placeholderFor(e, si, f);
+      if (f === 'f') { const fs = FORMS[e.name] || FORMS[(SK_FOR_EX.get(e.exerciseId) || {}).name] || [];
+        return `<td><select class="sin sform" data-f="f" aria-label="Form" title="${esc(fs.map((x, i) => FORMN[i + 1] + ': ' + x).join('\n'))}"><option value="">${ph ? esc(FORMN[ph]) + '?' : 'Form'}</option>${[1, 2, 3].map(i => `<option value="${i}"${vals.f === i ? ' selected' : ''}>${FORMN[i]}</option>`).join('')}</select></td>`; }
       return `<td><input class="sin" data-f="${f}" inputmode="decimal" value="${esc(fmtField(f, vals[f]))}" placeholder="${esc(ph != null ? fmtField(f, ph) : (f === 't' ? 'm:ss' : ''))}" aria-label="${f}"></td>`;
     }).join('');
     const holdOn = S.hold && S.hold.ei === ei && S.hold.si === si;
-    const hold = mode === 'active' && e.type === 'time' ? `<td><button class="hbtn${holdOn ? ' on' : ''}" data-act="set-hold" title="${holdOn ? 'Stop the hold timer' : 'Start a timer for this hold (it counts down from the time set, or up if there isn\'t one). The rest timer starts when it ends'}" aria-label="Hold timer">${holdOn ? '■' : '▶'}</button></td>` : '';
+    const hold = mode === 'active' && (e.type === 'time' || e.type === 'form') ? `<td><button class="hbtn${holdOn ? ' on' : ''}" data-act="set-hold" title="${holdOn ? 'Stop the hold timer' : 'Start a timer for this hold (it counts down from the time set, or up if there isn\'t one). The rest timer starts when it ends'}" aria-label="Hold timer">${holdOn ? '■' : '▶'}</button></td>` : '';
     const check = mode === 'template' ? '' : `${hold}<td><button class="chk" data-act="set-done" aria-label="Mark set done">✓</button></td>`;
     return `<tr data-si="${si}" class="${s.done ? 'done' : ''}"><td><button class="kind ${k}" data-act="set-kind" title="Click to change: normal, warm-up, drop set, failure">${label}</button></td>
       <td class="prev l" data-act="set-prev" title="${p ? 'Click to copy' : ''}">${p ? esc(setText(e.type, p)) : '<span class="dim">-</span>'}</td>${inputs}${check}<td><button class="sdel" data-act="set-del" aria-label="Delete set">✕</button></td></tr>`;
@@ -1398,14 +1450,14 @@ function exerciseBlock(e, ei, mode){
   const restLabel = e.rest ? fmtDur(e.rest) : 'off';
   return `<div class="exb" data-ei="${ei}">
     <div class="exh"><div class="exn" data-act="ex-detail">${SK_FOR_EX.has(e.exerciseId) ? `<span class="g g-${SK_FOR_EX.get(e.exerciseId).grade} exg" title="Skill tree grade ${SK_FOR_EX.get(e.exerciseId).grade}">${gradeLabel(SK_FOR_EX.get(e.exerciseId).grade)}</span>` : NOBADGE.replace('g g-none', 'g g-none exg')}${esc(e.name)}<small>${esc(TYPES[e.type].label)}</small></div>
-      ${e.type === 'time' ? `<button class="ibtn" data-act="ex-prep" title="A get-ready countdown before each hold (up to a minute), ending with a loud ding">Prep ${e.prep ? fmtDur(e.prep) : 'off'}</button>` : ''}
+      ${e.type === 'time' || e.type === 'form' ? `<button class="ibtn" data-act="ex-prep" title="A get-ready countdown before each hold (up to a minute), ending with a loud ding">Prep ${e.prep ? fmtDur(e.prep) : 'off'}</button>` : ''}
       <button class="ibtn" data-act="ex-rest" title="Rest timer after each set">Rest ${restLabel}</button>
       <button class="ibtn" data-act="ex-note">${e.notes ? 'Note' : 'Add note'}</button>
       <button class="ibtn" data-act="ex-up" aria-label="Move up">↑</button><button class="ibtn" data-act="ex-down" aria-label="Move down">↓</button>
       <button class="ibtn" data-act="ex-swap">Replace</button>
       <button class="ibtn" data-act="ex-del" aria-label="Remove exercise">✕</button></div>
     ${e.notes || e._showNote ? `<textarea class="inp exnote" data-f="exnote" rows="1" placeholder="Note for this exercise">${esc(e.notes)}</textarea>` : ''}
-    <table class="sets"><thead><tr><th>Set</th><th class="l">Previous</th>${heads}${mode === 'active' && e.type === 'time' ? '<th>Hold</th>' : ''}${mode === 'template' ? '' : '<th>✓</th>'}<th></th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="sets"><thead><tr><th>Set</th><th class="l">Previous</th>${heads}${mode === 'active' && (e.type === 'time' || e.type === 'form') ? '<th>Hold</th>' : ''}${mode === 'template' ? '' : '<th>✓</th>'}<th></th></tr></thead><tbody>${rows}</tbody></table>
     <button class="addset" data-act="set-add">+ Add set</button>
   </div>`;
 }
@@ -1424,7 +1476,7 @@ function toggleDone(e, si, tr){
   for (const [f] of cols){ if (s[f] == null){ const ph = placeholderFor(e, si, f); if (ph != null) s[f] = ph; } }
   if (!cols.some(([f]) => s[f] != null)) { toast('Enter the set first'); tr.querySelector('.sin')?.focus(); return; }
   s.done = true;
-  cols.forEach(([f]) => { const inp = tr.querySelector(`.sin[data-f="${f}"]`); if (inp) inp.value = fmtField(f, s[f]); });
+  cols.forEach(([f]) => { const inp = tr.querySelector(`.sin[data-f="${f}"]`); if (inp) inp.value = f === 'f' ? String(s.f || '') : fmtField(f, s[f]); });
   tr.classList.add('done');
   if (S.ed.mode === 'active' && e.rest > 0) startRest(e.rest);
   edChanged();
@@ -1517,7 +1569,7 @@ async function finishWorkout(){
   const out = clone(doc);
   out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
     sets: e.sets.filter(s => s.done || (countUnticked && TYPES[e.type].cols.some(([f]) => s[f] != null)))
-      .map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d']) if (s[f] != null) o[f] = s[f]; return o; })}))
+      .map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d','f']) if (s[f] != null) o[f] = s[f]; return o; })}))
     .filter(e => e.sets.length);
   if (!out.exercises.length){ toast('Tick off at least one set before finishing'); return; }
   out.end = new Date().toISOString();
@@ -1558,7 +1610,7 @@ async function autoEndWorkout(){
   try {
     const doc = S.active, out = clone(doc), any = doc.exercises.some(e => e.sets.some(x => x.done));
     out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
-      sets: (any ? e.sets.filter(x => x.done) : e.sets).map(x => { const o = {k: x.k || 'n'}; for (const f of ['w','r','t','d']) if (x[f] != null) o[f] = x[f]; return o; })}))
+      sets: (any ? e.sets.filter(x => x.done) : e.sets).map(x => { const o = {k: x.k || 'n'}; for (const f of ['w','r','t','d','f']) if (x[f] != null) o[f] = x[f]; return o; })}))
       .filter(e => e.sets.length);
     const start = new Date(doc.start).getTime();
     out.end = new Date(Math.min(Date.now(), start + AUTO_END)).toISOString();
@@ -1591,7 +1643,7 @@ async function savePastFromEditor(){
   const out = {id: d.id || uid(), kind: 'session', name: (d.name || 'Workout').trim(), templateId: d.templateId || null, notes: d.notes || '', _file: d._file,
     start: start.toISOString(), end: new Date(+start + mins * 60000).toISOString(), durationSec: Math.round(mins * 60), logged: d.logged || 'manual',
     exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
-      sets: e.sets.filter(s => s.done || TYPES[e.type].cols.some(([f]) => s[f] != null)).map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d']) if (s[f] != null) o[f] = s[f]; return o; })}))
+      sets: e.sets.filter(s => s.done || TYPES[e.type].cols.some(([f]) => s[f] != null)).map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d','f']) if (s[f] != null) o[f] = s[f]; return o; })}))
       .filter(e => e.sets.length)};
   if (!out.exercises.length){ toast('Fill in at least one set'); return; }
   // If the date changed on an existing file, write a new file name for it
@@ -1788,7 +1840,7 @@ const GI = g => GRADES.indexOf(g);
 // your best set of each skill's exercise, from History (and the workout in progress)
 function skillBests(){
   const best = new Map();
-  const add = (exId, s) => { if (!s) return; const b = best.get(exId) || {r: 0, t: 0}; b.r = Math.max(b.r, s.r || 0); b.t = Math.max(b.t, s.t || 0); best.set(exId, b); };
+  const add = (exId, s) => { if (!s) return; const b = best.get(exId) || {r: 0, t: 0, f: 0}; b.r = Math.max(b.r, s.r || 0); b.t = Math.max(b.t, s.t || 0); b.f = Math.max(b.f || 0, s.f || 0); best.set(exId, b); };
   for (const h of S.history) for (const e of h.exercises) for (const s of e.sets) add(e.exerciseId, s);
   if (S.active) for (const e of S.active.exercises) for (const s of e.sets) if (s.done) add(e.exerciseId, s);
   return best;
@@ -1819,7 +1871,7 @@ function weakestSets(){
   [...S.history].sort((a, b) => new Date(a.start) - new Date(b.start)).forEach(h => {
     const by = new Map();
     h.exercises.forEach(e => { const l = by.get(e.exerciseId) || []; e.sets.forEach(x => l.push(x)); by.set(e.exerciseId, l); });
-    by.forEach((sets, id) => { if (!sets.length) return; (ex.get(id) || ex.set(id, []).get(id)).push({ r: Math.min(...sets.map(x => x.r || 0)), t: Math.min(...sets.map(x => x.t || 0)) }); });
+    by.forEach((sets, id) => { if (!sets.length) return; (ex.get(id) || ex.set(id, []).get(id)).push({ r: Math.min(...sets.map(x => x.r || 0)), t: Math.min(...sets.map(x => x.t || 0)), f: Math.min(...sets.map(x => x.f || 0)) }); });
   });
   levelCache = { h: S.history, n: S.history.length, ex };
   return ex;
@@ -1827,6 +1879,7 @@ function weakestSets(){
 function autoLevel(sk){
   const ws = weakestSets().get(sk.ex) || [], hold = skillHold(sk), [u, p, m] = targetsOf(sk);
   let lv = 0;
+  if (treeOf(sk.branch) === 'flex') { for (let i = 1; i < ws.length; i++) lv = Math.max(lv, Math.min(ws[i - 1].f || 0, ws[i].f || 0)); return lv; }   // (beginner unlocks, standard is in progress, advanced is mastered)
   for (let i = 1; i < ws.length; i++) {
     const v = Math.min(hold ? ws[i - 1].t : ws[i - 1].r, hold ? ws[i].t : ws[i].r);
     lv = Math.max(lv, v >= m ? 3 : v >= p ? 2 : v >= u ? 1 : 0);
@@ -1846,7 +1899,7 @@ function skillState(bests){
   for (const sk of SKILLS){ const x = st.get(sk.id); x.ready = sk.req.every(r => st.get(r).level >= 3); x.next = x.level === 0 && x.ready; }
   return st;
 }
-const bestText = (sk, bests) => { const b = bests.get(sk.ex); if (!b) return ''; return exInfo(sk.ex).type === 'time' ? (b.t ? fmtDur(b.t) + ' hold' : '') : (b.r ? b.r + ' rep' + (b.r > 1 ? 's' : '') : ''); };
+const bestText = (sk, bests) => { const b = bests.get(sk.ex); if (!b) return ''; if (exInfo(sk.ex).type === 'form') return b.f ? FORMN[b.f] + ' form' : ''; return exInfo(sk.ex).type === 'time' ? (b.t ? fmtDur(b.t) + ' hold' : '') : (b.r ? b.r + ' rep' + (b.r > 1 ? 's' : '') : ''); };
 const gradeLabel = g => g === 'Scalable' ? '∞' : g;
 const NOBADGE = '<span class="g g-none" title="Not in a skill tree">–</span>';
 
@@ -1876,7 +1929,7 @@ function skillNode(sk, st, ghost, p){
   const x = st.get(sk.id);
   const cls = `sk st${x.level}${x.next && !ghost ? ' next' : ''}${!x.ready && x.level === 0 && !ghost ? ' far' : ''}${ghost ? ' ghost' : ''}`;
   return `<button class="${cls}" style="left:${p.x}px;top:${p.y}px" data-act="sk-open" data-id="${sk.id}" title="${esc(sk.name)}: ${SKLEVELS[x.level]}"><span class="t"><span class="g g-${sk.grade}">${gradeLabel(sk.grade)}</span><b>${esc(sk.name)}</b></span>
-    <small>${ghost ? esc(BRANCHES.find(b => b[0] === sk.branch)[1]) + ' branch' : esc(sk.time) + (sk.iso ? ', hold' : ', reps')}</small><span class="pips"><i></i><i></i><i></i></span></button>`;
+    <small>${ghost ? esc(BRANCHES.find(b => b[0] === sk.branch)[1]) + ' branch' : esc(sk.time) + (treeOf(sk.branch) === 'flex' ? ', form' : sk.iso ? ', hold' : ', reps')}</small><span class="pips"><i></i><i></i><i></i></span></button>`;
 }
 function skillsView(){
   const bests = skillBests(), st = skillState(bests);
@@ -1909,7 +1962,7 @@ function skillsView(){
       <div class="sklegend"><span><i style="border-color:var(--blue)"></i>Next up: everything before it is mastered</span><span><i style="border-color:var(--yellow)"></i>Unlocked or in progress</span>
       <span><i style="border-color:var(--green);background:#22302a"></i>Mastered</span><span><i style="border-style:dashed"></i>Needed from another branch</span></div>`;
   }
-  return `<div class="page wide"><div class="toprow"><div><h1>Skill tree</h1><p class="sub">${tree === 'flex' ? 'Flexibility skills (holds and range)' : 'Calisthenics skills'} ranked F, D, C, B, A, S and SS. Log a skill's exercise and it moves up by itself: a level counts once every set reaches its target in two workouts in a row. Each skill has its own targets for unlocked, in progress and mastered: easier skills need more reps or a longer hold.</p></div>
+  return `<div class="page wide"><div class="toprow"><div><h1>Skill tree</h1><p class="sub">${tree === 'flex' ? 'Flexibility skills (checked by form: beginner, standard, advanced)' : 'Calisthenics skills'} ranked F, D, C, B, A, S and SS. Log a skill's exercise and it moves up by itself: a level counts once every set reaches its target in two workouts in a row. Each skill has its own targets for unlocked, in progress and mastered: easier skills need more reps or a longer hold.</p></div>
       <button class="btn red" data-act="sk-plan" title="Makes a template from the skills you're working on and the ones that are next up">Build a skills workout</button></div>
     <div class="skhead"><div class="stat"><b>${top ? `<span class="g g-${top.grade}" style="font-size:18px;height:28px;min-width:36px">${top.grade}</span>` : '<span class="g g-F" style="opacity:.4;font-size:18px;height:28px;min-width:36px">-</span>'}</b><span>Rank (best skill mastered)</span></div>
       <div class="stat"><b class="num">${pts}</b><span>Skill points</span></div>
@@ -1933,10 +1986,11 @@ async function openSkill(id){
     return `<div class="skm"><div class="row"><span class="g g-${sk.grade}" style="font-size:16px;height:26px">${gradeLabel(sk.grade)}</span><h2 style="margin:0">${esc(sk.name)}</h2></div>
       <p class="muted" style="margin-top:8px">${esc(sk.desc)}</p>
       <dl><dt>Branch</dt><dd>${esc(BRANCHES.find(r => r[0] === sk.branch)[1])}</dd><dt>Time to learn</dt><dd>${esc(sk.time)}</dd>
-      <dt>Type</dt><dd>${skillHold(sk) ? 'Isometric (a hold, logged as a time)' : 'Dynamic (logged as reps)'}</dd><dt>Muscles</dt><dd>${esc(sk.muscles)}</dd>
+      <dt>Type</dt><dd>${treeOf(sk.branch) === 'flex' ? 'Flexibility (logged as a form check, with an optional time)' : skillHold(sk) ? 'Isometric (a hold, logged as a time)' : 'Dynamic (logged as reps)'}</dd><dt>Muscles</dt><dd>${esc(sk.muscles)}</dd>
       <dt>Logged as</dt><dd><span class="lk" data-ex="${esc(sk.ex)}">${esc(exInfo(sk.ex).name)}</span>${bt ? `, best ${bt}` : ', not logged yet'}</dd>
       <dt>Needs</dt><dd>${sk.req.map(link).join(', ') || 'Nothing, start here'}</dd><dt>Unlocks</dt><dd>${sk.unlocks.map(link).join(', ') || 'Top of the branch'}</dd>
-      <dt>Targets</dt><dd>${(([u, p, m]) => `${targetText(sk, u)} unlocks, ${targetText(sk, p)} is in progress, ${targetText(sk, m)} or more is mastered`)(targetsOf(sk))}</dd></dl>
+      ${treeOf(sk.branch) === 'flex' ? `<dt>Form check</dt><dd>${(FORMS[sk.name] || []).map((x, i) => `<b>${FORMN[i + 1]}</b> (${SKLEVELS[i + 1].toLowerCase()}): ${esc(x)}`).join('<br>')}<br><span class="muted" style="font-size:12px">Log the form you reached on each set. A level counts once every set reaches it in two workouts in a row.</span></dd></dl>`
+        : `<dt>Targets</dt><dd>${(([u, p, m]) => `${targetText(sk, u)} unlocks, ${targetText(sk, p)} is in progress, ${targetText(sk, m)} or more is mastered`)(targetsOf(sk))}</dd></dl>`}
       <p class="muted" style="font-size:12.5px">Status${x.manual != null ? ' (set by you)' : x.implied ? ' (mastered, because a skill after it is mastered)' : ` (from your workouts: ${SKLEVELS[x.auto]})`}</p>
       <div class="opts"><button class="chip ${x.manual == null ? 'on' : ''}" data-sst="auto">From workouts</button>${SKLEVELS.map((l, i) => `<button class="chip ${x.manual === i ? 'on' : ''}" data-sst="${i}">${l}</button>`).join('')}</div></div>`; };
   const p = modal(`<div id="skbody">${draw()}</div>`, [['Close', null, 'ghost'], ['Add to a workout', 'add', ''], ['Exercise history', 'ex', 'red']], true);
@@ -1988,8 +2042,7 @@ function settingsView(){
     <div class="pbox" style="max-width:560px"><h3>Workouts</h3>
       <div class="field"><label for="srest">Default rest for new exercises (m:ss)</label><input class="inp" id="srest" value="${fmtDur(S.settings.defaultRest)}" style="width:120px"></div>
       <label class="chkline"><input type="checkbox" id="ssound" ${S.settings.sound ? 'checked' : ''}> Beep when rest is over</label></div>
-    <div class="pbox" style="max-width:560px"><h3>Starter templates</h3><p class="muted" style="margin-bottom:10px">Upper, Lower, Cardio and Mobility. Only ones you don't already have are added.</p>
-      <button class="btn" data-act="starters-add" ${missingStarters().length ? '' : 'disabled'}>${missingStarters().length ? 'Add ' + andList(missingStarters().map(t => esc(t.name))) : 'All added'}</button></div></div>`;
+</div>`;
 }
 
 /* ---------- print planner ---------- */
@@ -2270,7 +2323,7 @@ document.addEventListener('change', ev => { if (ev.target.id === 'bk-file'){ con
 window.addEventListener('beforeunload', ev => { if (S.active){ try { localStorage.setItem('repped-active-backup', JSON.stringify({dir: S.dirName, session: S.active})); } catch (e) {} } });
 
 /* ---------------- start up ---------------- */
-const BUILD = '2026-12-06.2330';
+const BUILD = '2026-12-07.1743';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // when you're online, look for a newer copy; it's used the next time nothing is in progress
