@@ -763,7 +763,9 @@ for (const sk of SKILLS){
 }
 /* A skill that is a hold is always logged with a time, so the skill tree and your workouts agree
    (this also fixes an exercise saved as reps that the skill tree treats as a hold). */
-const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ const sk = SK_FOR_EX.get(e.id); if (sk && treeOf(sk.branch) === 'flex') { if (e.type !== 'form') e.type = 'form'; } else if (sk && sk.iso && e.type !== 'time') e.type = 'time'; m.set(e.id, e); } return m; };
+// Only stretches get the form check box. These flexibility tree skills aren't stretches (moving drills and strength holds), so they're timed holds
+const NOT_STRETCH = new Set(['Cat Cow', 'Wrist Rocks', 'Leg Swings', '90/90 Hip Switch', 'Tabletop Hold', 'Horse Stance', 'Pike Compression Lift', 'Wall Walk Down Bridge', 'Stand to Bridge']);
+const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ const sk = SK_FOR_EX.get(e.id); if (sk && treeOf(sk.branch) === 'flex') { const t = NOT_STRETCH.has(sk.name) || NOT_STRETCH.has(e.name) ? 'time' : 'form'; if (e.type !== t) e.type = t; } else if (sk && sk.iso && e.type !== 'time') e.type = 'time'; m.set(e.id, e); } return m; };
 // templates and the workout in progress take each exercise's current type (Reps or Time), keeping what fits
 function syncTypes(doc, keepLogged){
   if (!doc || !Array.isArray(doc.exercises)) return false;
@@ -1426,6 +1428,8 @@ function placeholderFor(e, si, f){
 }
 function fmtField(f, v, type){ return v == null ? '' : f === 'f' ? FORMN[v] || '' : f === 't' ? fmtDur(v) : f === 'd' || f === 'w' ? fmtNum(v) : String(v); }
 function exerciseBlock(e, ei, mode){
+  // (a routine or workout made before: only stretches keep the form check, the rest of its holds are timed)
+  if (mode !== 'view' && e.exerciseId) { const t = exInfo(e.exerciseId, e).type; if (t && t !== e.type && (t === 'form' || e.type === 'form')) e.type = t; }
   const cols = TYPES[e.type].cols;
   if (!S.ed.prevCache) S.ed.prevCache = {};
   if (!(e.exerciseId in S.ed.prevCache)) S.ed.prevCache[e.exerciseId] = lastSetsFor(e.exerciseId, S.ed.doc.id);
@@ -2323,7 +2327,7 @@ document.addEventListener('change', ev => { if (ev.target.id === 'bk-file'){ con
 window.addEventListener('beforeunload', ev => { if (S.active){ try { localStorage.setItem('repped-active-backup', JSON.stringify({dir: S.dirName, session: S.active})); } catch (e) {} } });
 
 /* ---------------- start up ---------------- */
-const BUILD = '2026-12-07.1743';
+const BUILD = '2026-12-09.1645';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // when you're online, look for a newer copy; it's used the next time nothing is in progress
