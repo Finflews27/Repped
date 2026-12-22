@@ -768,7 +768,8 @@ const NOT_STRETCH = new Set(['Cat Cow', 'Wrist Rocks', 'Leg Swings', '90/90 Hip 
 /* Built-in exercises can be edited too (name, body part, what you log): the changes are kept separately in
    exercises.json ("edits"), and Reset puts the original back */
 const exOrig = e => e._o || (e._o = {name: e.name, cat: e.cat, type: e.type});
-const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ if (e.builtin) Object.assign(e, exOrig(e)); const sk = SK_FOR_EX.get(e.id); if (sk && treeOf(sk.branch) === 'flex') { const t = NOT_STRETCH.has(sk.name) || NOT_STRETCH.has(e.name) ? 'time' : 'form'; if (e.type !== t) e.type = t; } else if (sk && sk.iso && e.type !== 'time') e.type = 'time'; if (e.builtin && S.exEdits && S.exEdits[e.id]) for (const k of ['name','cat','type']) if (S.exEdits[e.id][k] && (k !== 'type' || TYPES[S.exEdits[e.id][k]])) e[k] = S.exEdits[e.id][k];
+const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ if (e.builtin) Object.assign(e, exOrig(e)); const sk = SK_FOR_EX.get(e.id); if (sk && treeOf(sk.branch) === 'flex') { const t = NOT_STRETCH.has(sk.name) || NOT_STRETCH.has(e.name) ? 'time' : 'form'; if (e.type !== t) e.type = t; } else if (sk && sk.iso && e.type !== 'time') e.type = 'time'; if (e.builtin) e._d = {name: e.name, cat: e.cat, type: e.type};       // (its default, after the skill tree's rules)
+  if (e.builtin && S.exEdits && S.exEdits[e.id]) for (const k of ['name','cat','type']) if (S.exEdits[e.id][k] && (k !== 'type' || TYPES[S.exEdits[e.id][k]])) e[k] = S.exEdits[e.id][k];
   m.set(e.id, e); } return m; };
 // templates and the workout in progress take each exercise's current type (Reps or Time), keeping what fits
 function syncTypes(doc, keepLogged){
@@ -1725,13 +1726,13 @@ async function editExerciseModal(ex, presetName){
     <div class="row"><div class="field grow"><label for="xc">Body part</label><select class="inp" id="xc">${CATS.map(c => `<option ${c === ex.cat ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
     <div class="field grow"><label for="xt">What you log</label><select class="inp" id="xt">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === ex.type ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div></div>
     ${used ? '<p class="muted" style="font-size:12.5px;margin-top:4px">Changing what you log updates your templates and the sets you haven\'t ticked off yet. Past workouts keep what they logged.</p>' : ''}
-    ${built ? `<p class="muted" style="font-size:12.5px;margin-top:4px">A built-in exercise${edited ? `: originally ${esc(ex._o.name)}, ${esc(ex._o.cat)}, ${esc(TYPES[ex._o.type].label.toLowerCase())}` : ''}.</p>` : ''}`,
+    ${built ? `<p class="muted" style="font-size:12.5px;margin-top:4px">A built-in exercise${edited ? `: originally ${esc(ex._d.name)}, ${esc(ex._d.cat)}, ${esc(TYPES[ex._d.type].label.toLowerCase())}` : ''}.</p>` : ''}`,
     [['Cancel', null, 'ghost'], ...(edited ? [['Reset to original', 'reset', 'ghost']] : []), [isNew ? 'Create exercise' : 'Save', 'ok', 'red']], false, v => { if (v === 'reset') return true; const n = $('#xn').value.trim(); if (!n){ toast('Give it a name'); return false; }
       ex.name = n; ex.cat = $('#xc').value; ex.type = $('#xt').value; return true; }, '#xn');
   if (r !== 'ok' && r !== 'reset') return null;
   if (built){
     if (r === 'reset') delete S.exEdits[ex.id];
-    else { const o = ex._o, d = {}; for (const k of ['name','cat','type']) if (ex[k] !== o[k]) d[k] = ex[k]; if (Object.keys(d).length) S.exEdits[ex.id] = d; else delete S.exEdits[ex.id]; }
+    else { const o = ex._d || ex._o, d = {}; for (const k of ['name','cat','type']) if (ex[k] !== o[k]) d[k] = ex[k]; if (Object.keys(d).length) S.exEdits[ex.id] = d; else delete S.exEdits[ex.id]; }
   } else { const i = S.custom.findIndex(c => c.id === ex.id); if (i >= 0) S.custom[i] = ex; else S.custom.push(ex); }
   await saveCustom(); await exApply(ex.id);
   toast(isNew ? 'Exercise created' : r === 'reset' ? 'Exercise reset' : 'Exercise saved');
@@ -2357,7 +2358,7 @@ document.addEventListener('change', ev => { if (ev.target.id === 'bk-file'){ con
 window.addEventListener('beforeunload', ev => { if (S.active){ try { localStorage.setItem('repped-active-backup', JSON.stringify({dir: S.dirName, session: S.active})); } catch (e) {} } });
 
 /* ---------------- start up ---------------- */
-const BUILD = '2026-12-22.1500';
+const BUILD = '2026-12-22.2100';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // when you're online, look for a newer copy; it's used the next time nothing is in progress
