@@ -655,7 +655,7 @@ Wall Sit|F|1-2 weeks|I|Quads|Back flat against a wall, thighs parallel to the fl
 Assisted Pistol Squat|D|1-4 months|D|Quads, glutes, core|One-leg squat holding a post or doorframe for balance.|Assisted Pistol Squat
 Bulgarian Split Squat|D|1-4 months|D|Quads, glutes|Split squat with the back foot raised on a bench.|
 Cossack Squat|D|2-6 weeks|D|Quads, adductors, glutes|Wide stance, sink onto one leg while the other stays straight with its toes up.|Cossack Squat
-Single Leg Glute Bridge|D|2-4 weeks|D|Glutes, hamstrings|A glute bridge with one leg held straight in the air.|Single Leg Glute Bridge
+Single Leg Glute Bridge|D|2-4 weeks|I|Glutes, hamstrings|A glute bridge with one leg held straight in the air.|Single Leg Glute Bridge
 Single Leg Calf Raise|D|2-4 weeks|D|Calves|On a step, rise all the way onto the toes of one foot, then lower slowly below the step.|
 Reverse Nordic Curl|C|2-6 months|D|Quads, hip flexors|Kneeling upright, lean back with straight hips and pull yourself up with the quads.|Nordic Leg Extension
 Nordic Curl|C|3-6 months|D|Hamstrings, calves|Feet anchored, lower the straight body forwards slowly and pull back up.|Nordic Hamstring Curl
@@ -765,7 +765,11 @@ for (const sk of SKILLS){
    (this also fixes an exercise saved as reps that the skill tree treats as a hold). */
 // Only stretches get the form check box. These flexibility tree skills aren't stretches (moving drills and strength holds), so they're timed holds
 const NOT_STRETCH = new Set(['Cat Cow', 'Wrist Rocks', 'Leg Swings', '90/90 Hip Switch', 'Tabletop Hold', 'Horse Stance', 'Pike Compression Lift', 'Wall Walk Down Bridge', 'Stand to Bridge']);
-const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ const sk = SK_FOR_EX.get(e.id); if (sk && treeOf(sk.branch) === 'flex') { const t = NOT_STRETCH.has(sk.name) || NOT_STRETCH.has(e.name) ? 'time' : 'form'; if (e.type !== t) e.type = t; } else if (sk && sk.iso && e.type !== 'time') e.type = 'time'; m.set(e.id, e); } return m; };
+/* Built-in exercises can be edited too (name, body part, what you log): the changes are kept separately in
+   exercises.json ("edits"), and Reset puts the original back */
+const exOrig = e => e._o || (e._o = {name: e.name, cat: e.cat, type: e.type});
+const exIndex = () => { const m = new Map(); for (const e of [...BUILTIN, ...S.custom]){ if (e.builtin) Object.assign(e, exOrig(e)); const sk = SK_FOR_EX.get(e.id); if (sk && treeOf(sk.branch) === 'flex') { const t = NOT_STRETCH.has(sk.name) || NOT_STRETCH.has(e.name) ? 'time' : 'form'; if (e.type !== t) e.type = t; } else if (sk && sk.iso && e.type !== 'time') e.type = 'time'; if (e.builtin && S.exEdits && S.exEdits[e.id]) for (const k of ['name','cat','type']) if (S.exEdits[e.id][k] && (k !== 'type' || TYPES[S.exEdits[e.id][k]])) e[k] = S.exEdits[e.id][k];
+  m.set(e.id, e); } return m; };
 // templates and the workout in progress take each exercise's current type (Reps or Time), keeping what fits
 function syncTypes(doc, keepLogged){
   if (!doc || !Array.isArray(doc.exercises)) return false;
@@ -789,7 +793,7 @@ const DEFAULT_SETTINGS = {defaultRest: 90, sound: true};
 const S = {
   dir: null, dirName: '', connected: false,
   settings: {...DEFAULT_SETTINGS},
-  custom: [], templates: [], history: [], active: null,
+  custom: [], exEdits: {}, templates: [], history: [], active: null,
   view: 'workout', viewArg: null, ed: null,
   rest: null, // {end, total}
   hold: null, // {ei, si, start, total}: a hold timer running for a set
@@ -1098,6 +1102,7 @@ async function loadAll(){
   S._skillsDirty = JSON.stringify(S.skills) !== JSON.stringify(mergeSkills(inFolder, null));
   S.settings = {...DEFAULT_SETTINGS, ...(settings || {})};
   S.custom = Array.isArray(custom?.exercises) ? custom.exercises : [];
+  S.exEdits = custom && custom.edits && typeof custom.edits === 'object' ? custom.edits : {};
   EXI = exIndex();
   S.templates = templates.filter(t => t.kind === 'template').sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name));
   S.history = history.filter(h => h.kind === 'session').sort((a, b) => new Date(b.start) - new Date(a.start));
@@ -1133,7 +1138,7 @@ async function saveSession(s){
   S.history.sort((a, b) => new Date(b.start) - new Date(a.start));
 }
 async function deleteSession(s){ if (s._file) await removeFile(s._file); S.history = S.history.filter(x => x.id !== s.id); levelCache = null; }
-async function saveCustom(){ EXI = exIndex(); await writeJSON('exercises.json', {app: APP, version: VERSION, exercises: S.custom}); }
+async function saveCustom(){ EXI = exIndex(); await writeJSON('exercises.json', {app: APP, version: VERSION, exercises: S.custom, edits: S.exEdits}); }
 // skill statuses from two places, kept skill by skill: whichever was set most recently wins
 function mergeSkills(a, b){
   a = a || {}; b = b || {};
@@ -1277,7 +1282,7 @@ const ICON = {
   print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
 };
-const NAV = [['workout','Workout'], ['skills','Skill tree'], ['history','History'], ['exercises','Exercises'], ['settings','Settings']];
+const NAV = [['workout','Workout'], ['skills','Skill tree'], ['history','History'], ['exercises','Exercises'], ['print','Print sheets'], ['settings','Settings']];
 
 function renderRail(){
   const navKey = S.view === 'editor' ? (S.ed?.mode === 'past' ? 'history' : 'workout') : S.view === 'exercise' ? 'exercises' : S.view;
@@ -1295,7 +1300,7 @@ function render(){
   if (!S.dir || (!S.connected && !S.templates.length && !S.history.length)) { m.innerHTML = connectView(); updateBars(); return; }
   const v = S.view;
   m.innerHTML = v === 'workout' ? workoutView() : v === 'history' ? historyView() : v === 'exercises' ? exercisesView()
-    : v === 'exercise' ? exerciseDetailView(S.viewArg) : v === 'settings' ? settingsView() : v === 'skills' ? skillsView()
+    : v === 'exercise' ? exerciseDetailView(S.viewArg) : v === 'print' ? printView() : v === 'settings' ? settingsView() : v === 'skills' ? skillsView()
     : v === 'editor' && S.ed ? editorView() : workoutView();
   if (v === 'print') renderPrintPreview();
   if (v === 'exercises') { const s = $('#exsearch'); if (s && S._refocusSearch){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); S._refocusSearch = false; } }
@@ -1458,6 +1463,7 @@ function exerciseBlock(e, ei, mode){
       <button class="ibtn" data-act="ex-rest" title="Rest timer after each set">Rest ${restLabel}</button>
       <button class="ibtn" data-act="ex-note">${e.notes ? 'Note' : 'Add note'}</button>
       <button class="ibtn" data-act="ex-up" aria-label="Move up">↑</button><button class="ibtn" data-act="ex-down" aria-label="Move down">↓</button>
+      <button class="ibtn" data-act="ex-edit" title="Edit this exercise: its name, body part and what you log (reps, time…)">Edit</button>
       <button class="ibtn" data-act="ex-swap">Replace</button>
       <button class="ibtn" data-act="ex-del" aria-label="Remove exercise">✕</button></div>
     ${e.notes || e._showNote ? `<textarea class="inp exnote" data-f="exnote" rows="1" placeholder="Note for this exercise">${esc(e.notes)}</textarea>` : ''}
@@ -1522,6 +1528,8 @@ async function editorClick(btn){
       if (ex.type !== e.type) e.sets.forEach(s => { delete s.w; delete s.r; delete s.t; delete s.d; delete s.target; s.done = false; });
       Object.assign(e, {exerciseId: ex.id, name: ex.name, type: ex.type}); edChanged(); rerenderEditor(); } break; }
     case 'ex-detail': if (mode === 'active') go('exercise', e.exerciseId); break;
+    case 'ex-edit': { const ex = EXI.get(e.exerciseId); if (!ex){ toast('This exercise is no longer in your list', true); break; }
+      if (await editExerciseModal(ex)) rerenderEditor(); break; }
     case 'ex-add': { const picked = await pickExercises(true); if (picked?.length){ for (const ex of picked) doc.exercises.push(picked.quick && picked.quick.has(ex.id) ? skillEntry(picked.quick.get(ex.id)) : newExerciseEntry(ex)); edChanged(); rerenderEditor();
       $('#main').scrollTop = $('#main').scrollHeight; } break; }
     case 'wk-pause': togglePause(); break;
@@ -1709,18 +1717,40 @@ function pickExercises(multi){
   });
 }
 async function editExerciseModal(ex, presetName){
-  const isNew = !ex; ex = ex ? {...ex} : {id: 'c:' + uid(), name: presetName || '', cat: 'Other', type: 'wr'};
+  const isNew = !ex, built = !!(ex && ex.builtin), edited = built && !!S.exEdits[ex.id];
+  ex = ex ? {...ex} : {id: 'c:' + uid(), name: presetName || '', cat: 'Other', type: 'wr'};
+  const used = !isNew && exUsed(ex.id);
   const r = await modal(`<h2>${isNew ? 'New exercise' : 'Edit exercise'}</h2>
     <div class="field"><label for="xn">Name</label><input class="inp" id="xn" value="${esc(ex.name)}"></div>
     <div class="row"><div class="field grow"><label for="xc">Body part</label><select class="inp" id="xc">${CATS.map(c => `<option ${c === ex.cat ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-    <div class="field grow"><label for="xt">What you log</label><select class="inp" id="xt" ${isNew || !exUsed(ex.id) ? '' : 'disabled'}>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === ex.type ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div></div>`,
-    [['Cancel', null, 'ghost'], [isNew ? 'Create exercise' : 'Save', 'ok', 'red']], false, () => { const n = $('#xn').value.trim(); if (!n){ toast('Give it a name'); return false; }
+    <div class="field grow"><label for="xt">What you log</label><select class="inp" id="xt">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === ex.type ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div></div>
+    ${used ? '<p class="muted" style="font-size:12.5px;margin-top:4px">Changing what you log updates your templates and the sets you haven\'t ticked off yet. Past workouts keep what they logged.</p>' : ''}
+    ${built ? `<p class="muted" style="font-size:12.5px;margin-top:4px">A built-in exercise${edited ? `: originally ${esc(ex._o.name)}, ${esc(ex._o.cat)}, ${esc(TYPES[ex._o.type].label.toLowerCase())}` : ''}.</p>` : ''}`,
+    [['Cancel', null, 'ghost'], ...(edited ? [['Reset to original', 'reset', 'ghost']] : []), [isNew ? 'Create exercise' : 'Save', 'ok', 'red']], false, v => { if (v === 'reset') return true; const n = $('#xn').value.trim(); if (!n){ toast('Give it a name'); return false; }
       ex.name = n; ex.cat = $('#xc').value; ex.type = $('#xt').value; return true; }, '#xn');
-  if (r !== 'ok') return null;
-  const i = S.custom.findIndex(c => c.id === ex.id);
-  if (i >= 0) S.custom[i] = ex; else S.custom.push(ex);
-  await saveCustom(); toast(isNew ? 'Exercise created' : 'Exercise saved');
+  if (r !== 'ok' && r !== 'reset') return null;
+  if (built){
+    if (r === 'reset') delete S.exEdits[ex.id];
+    else { const o = ex._o, d = {}; for (const k of ['name','cat','type']) if (ex[k] !== o[k]) d[k] = ex[k]; if (Object.keys(d).length) S.exEdits[ex.id] = d; else delete S.exEdits[ex.id]; }
+  } else { const i = S.custom.findIndex(c => c.id === ex.id); if (i >= 0) S.custom[i] = ex; else S.custom.push(ex); }
+  await saveCustom(); await exApply(ex.id);
+  toast(isNew ? 'Exercise created' : r === 'reset' ? 'Exercise reset' : 'Exercise saved');
   return EXI.get(ex.id);
+}
+// an exercise was edited: templates, the workout in progress (and one open in the editor) take its new name and what you log
+async function exApply(id){
+  const ex = EXI.get(id); if (!ex) return;
+  // (in the workout in progress, sets already ticked off keep what they logged; the rest switch over)
+  const fix = doc => { if (!doc || !Array.isArray(doc.exercises)) return false; let ch = false;
+    doc.exercises.forEach(e => { if (e.exerciseId !== id) return;
+      if (e.name !== ex.name){ e.name = ex.name; ch = true; }
+      if (e.type !== ex.type && TYPES[ex.type]){ const ok = new Set(TYPES[ex.type].cols.map(c => c[0]));
+        e.sets.forEach(st => { if (st.done) return; for (const f of ['w','r','t','d','f']){ if (!ok.has(f)) delete st[f]; if (st.target && !ok.has(f)) delete st.target[f]; } });
+        e.type = ex.type; ch = true; } });
+    return ch; };
+  for (const t of S.templates) if (fix(t)) { try { await saveTemplate(t); } catch (e) {} }
+  if (S.active && fix(S.active)) saveActiveSoon();
+  if (S.ed && S.ed.doc && S.ed.doc !== S.active) fix(S.ed.doc);
 }
 const exUsed = id => S.history.some(h => h.exercises.some(e => e.exerciseId === id)) || S.templates.some(t => t.exercises.some(e => e.exerciseId === id));
 
@@ -1813,10 +1843,10 @@ function exerciseDetailView(id){
   }
   const pts = sessions.slice().reverse().map(x => ({t: new Date(x.h.start), v: topMetric(ex.type, x.e.sets)})).filter(p => p.v > 0);
   const recent = sessions.slice(0, 12).map(x => `<div class="hcard" style="cursor:default"><div class="top"><h3>${fmtDateShort(x.h.start)}</h3><span class="muted" style="font-size:12.5px">${esc(x.h.name)}</span></div>
-    <p class="muted num" style="margin-top:4px">${x.e.sets.map(s => esc(setText(ex.type, s))).join(', ')}</p></div>`).join('');
+    <p class="muted num" style="margin-top:4px">${x.e.sets.map(s => esc(setText(x.e.type || ex.type, s))).join(', ')}</p></div>`).join('');
   return `<div class="page"><button class="btn ghost" data-act="back-ex" style="margin:0 0 10px -10px">Back</button>
     <div class="toprow"><div><h1>${esc(ex.name)}</h1><p class="sub">${esc(ex.cat)}, ${esc(TYPES[ex.type].label.toLowerCase())}</p></div>
-    <div class="row"><button class="btn ghost" data-act="ex-arch" data-id="${esc(ex.id)}" title="${isArch(ex.id) ? 'Put it back in your exercise lists' : 'Hide it from your exercise lists (its history is kept)'}">${isArch(ex.id) ? 'Unarchive' : 'Archive'}</button>${ex.builtin ? '' : `<button class="btn ghost danger" data-act="exn-del" data-id="${esc(ex.id)}">Delete</button><button class="btn" data-act="exn-edit" data-id="${esc(ex.id)}">Edit</button>`}</div></div>
+    <div class="row"><button class="btn ghost" data-act="ex-arch" data-id="${esc(ex.id)}" title="${isArch(ex.id) ? 'Put it back in your exercise lists' : 'Hide it from your exercise lists (its history is kept)'}">${isArch(ex.id) ? 'Unarchive' : 'Archive'}</button>${ex.builtin ? '' : `<button class="btn ghost danger" data-act="exn-del" data-id="${esc(ex.id)}">Delete</button>`}<button class="btn" data-act="exn-edit" data-id="${esc(ex.id)}">Edit</button></div></div>
     ${isArch(ex.id) ? '<div class="empty" style="margin-bottom:12px;padding:10px">Archived: hidden from your exercise lists and the exercise picker. Its history is kept.</div>' : ''}
     ${SK_FOR_EX.has(id) ? skillStrip(SK_FOR_EX.get(id)) : ''}
     ${sessions.length ? `<div class="stats">${stats.map(([v, l]) => `<div class="stat"><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>
@@ -2327,7 +2357,7 @@ document.addEventListener('change', ev => { if (ev.target.id === 'bk-file'){ con
 window.addEventListener('beforeunload', ev => { if (S.active){ try { localStorage.setItem('repped-active-backup', JSON.stringify({dir: S.dirName, session: S.active})); } catch (e) {} } });
 
 /* ---------------- start up ---------------- */
-const BUILD = '2026-12-09.1645';
+const BUILD = '2026-12-22.1500';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // when you're online, look for a newer copy; it's used the next time nothing is in progress
