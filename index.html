@@ -1272,7 +1272,7 @@ function newExerciseEntry(ex){
 function sessionFromTemplate(t){
   const now = new Date().toISOString();
   return {id: uid(), kind: 'session', name: t ? t.name : 'Workout', templateId: t ? t.id : null, start: now, notes: '',
-    exercises: t ? t.exercises.map(e => ({uid: uid(), exerciseId: e.exerciseId, name: exInfo(e.exerciseId, e).name, type: exInfo(e.exerciseId, e).type, rest: e.rest ?? S.settings.defaultRest, prep: e.prep || undefined, notes: e.notes || '',
+    exercises: t ? t.exercises.map(e => ({uid: uid(), exerciseId: e.exerciseId, name: exInfo(e.exerciseId, e).name, type: exInfo(e.exerciseId, e).type, rest: e.rest ?? S.settings.defaultRest, pair: e.pair || undefined, prep: e.prep || undefined, notes: e.notes || '',
       sets: e.sets.map(s => ({k: s.k || 'n', target: s.target ? {...s.target} : undefined}))})) : []};
 }
 const structureKey = doc => doc.exercises.map(e => e.exerciseId + ':' + e.sets.map(s => s.k || 'n').join('')).join('|');
@@ -1523,7 +1523,7 @@ function exerciseBlock(e, ei, mode){
   return `<div class="exb" data-ei="${ei}">
     <div class="exh"><div class="exn" data-act="ex-detail">${SK_FOR_EX.has(e.exerciseId) ? `<span class="g g-${SK_FOR_EX.get(e.exerciseId).grade} exg" title="Skill tree grade ${SK_FOR_EX.get(e.exerciseId).grade}">${gradeLabel(SK_FOR_EX.get(e.exerciseId).grade)}</span>` : NOBADGE.replace('g g-none', 'g g-none exg')}${esc(e.name)}<small>${esc(TYPES[e.type].label)}</small></div>
       ${e.type === 'time' || e.type === 'form' ? `<button class="ibtn" data-act="ex-prep" title="A get-ready countdown before each hold (up to a minute), ending with a loud ding">Prep ${e.prep ? fmtDur(e.prep) : 'off'}</button>` : ''}
-      <button class="ibtn" data-act="ex-rest" title="Rest timer after each set">Rest ${restLabel}</button>
+      <button class="ibtn" data-act="ex-rest" title="Rest timer after each set, or every 2 sets for single limb exercises">Rest ${restLabel}${e.rest && e.pair ? ' / 2 sets' : ''}</button>
       <button class="ibtn" data-act="ex-note">${e.notes ? 'Note' : 'Add note'}</button>
       <button class="ibtn" data-act="ex-up" aria-label="Move up">↑</button><button class="ibtn" data-act="ex-down" aria-label="Move down">↓</button>
       <button class="ibtn" data-act="ex-edit" title="Edit this exercise: its name, body part and what you log (reps, time…)">Edit</button>
@@ -1551,7 +1551,7 @@ function toggleDone(e, si, tr){
   s.done = true;
   cols.forEach(([f]) => { const inp = tr.querySelector(`.sin[data-f="${f}"]`); if (inp) inp.value = f === 'f' ? String(s.f || '') : fmtField(f, s[f]); });
   tr.classList.add('done');
-  if (S.ed.mode === 'active' && e.rest > 0) startRest(e.rest);
+  if (S.ed.mode === 'active') restAfter(e, si);
   edChanged();
 }
 async function editorClick(btn){
@@ -1585,8 +1585,11 @@ async function editorClick(btn){
     case 'ex-note': e._showNote = true; rerenderEditor(); $(`.exb[data-ei="${ei}"] .exnote`)?.focus(); break;
     case 'ex-prep': { const v = await promptBox(`Get ready before each ${e.name} hold`, 'Seconds (or m:ss), up to a minute. Use 0 to turn it off.', String(e.prep || 0));
       if (v != null){ const sec = Math.max(0, Math.min(60, parseDur(v) ?? (parseInt(v, 10) || 0))); e.prep = sec || undefined; edChanged(); rerenderEditor(); } break; }
-    case 'ex-rest': { const v = await promptBox(`Rest after each ${e.name} set`, 'Minutes:seconds, e.g. 1:30. Use 0 to turn it off.', fmtDur(e.rest || 0));
-      if (v != null){ const sec = parseDur(v); e.rest = sec || 0; edChanged(); rerenderEditor(); } break; }
+    case 'ex-rest': { let v = null, pair = false;
+      const r = await modal(`<h2>Rest for ${esc(e.name)}</h2><p class="muted" style="margin-bottom:10px">Minutes:seconds, e.g. 1:30. Use 0 to turn it off.</p><input class="inp" id="pbox" value="${esc(fmtDur(e.rest || 0))}" aria-label="Rest time">
+        <label class="chkline" style="margin-top:12px;min-height:32px"><input type="checkbox" id="ppair" ${e.pair ? 'checked' : ''}> Rest every 2 sets, not every set</label><p class="dim" style="font-size:12.5px">For single limb exercises: do one side, then the other, then rest.</p>`,
+        [['Cancel', null, 'ghost'], ['OK', 'ok', 'red']], false, () => { v = $('#pbox').value; pair = $('#ppair').checked; return true; }, '#pbox');
+      if (r === 'ok'){ e.rest = parseDur(v) || 0; e.pair = pair || undefined; edChanged(); rerenderEditor(); } break; }
     case 'ex-swap': { const picked = await pickExercises(false); if (picked?.length){ const ex = picked[0];
       if (ex.type !== e.type) e.sets.forEach(s => { delete s.w; delete s.r; delete s.t; delete s.d; delete s.target; s.done = false; });
       Object.assign(e, {exerciseId: ex.id, name: ex.name, type: ex.type}); edChanged(); rerenderEditor(); } break; }
@@ -1642,7 +1645,7 @@ async function finishWorkout(){
     if (!r) return; countUnticked = r === 'count';
   }
   const out = clone(doc);
-  out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
+  out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, pair: e.pair || undefined, prep: e.prep || undefined, notes: e.notes || '',
     sets: e.sets.filter(s => s.done || (countUnticked && TYPES[e.type].cols.some(([f]) => s[f] != null)))
       .map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d','f']) if (s[f] != null) o[f] = s[f]; return o; })}))
     .filter(e => e.sets.length);
@@ -1664,7 +1667,7 @@ async function finishWorkout(){
   if (updateTpl){
     const nt = clone(t);
     nt.exercises = doc.exercises.map(e => { const old = t.exercises.find(x => x.exerciseId === e.exerciseId);
-      return {exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '', sets: e.sets.map((s, i) => ({k: s.k || 'n', target: old?.sets[i]?.target}))}; });
+      return {exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, pair: e.pair || undefined, prep: e.prep || undefined, notes: e.notes || '', sets: e.sets.map((s, i) => ({k: s.k || 'n', target: old?.sets[i]?.target}))}; });
     nt._file = t._file; await saveTemplate(nt);
   }
   await clearActive(); S.ed = null;
@@ -1684,7 +1687,7 @@ async function autoEndWorkout(){
   S._autoEnding = true;
   try {
     const doc = S.active, out = clone(doc), any = doc.exercises.some(e => e.sets.some(x => x.done));
-    out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
+    out.exercises = out.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, pair: e.pair || undefined, prep: e.prep || undefined, notes: e.notes || '',
       sets: (any ? e.sets.filter(x => x.done) : e.sets).map(x => { const o = {k: x.k || 'n'}; for (const f of ['w','r','t','d','f']) if (x[f] != null) o[f] = x[f]; return o; })}))
       .filter(e => e.sets.length);
     const start = new Date(doc.start).getTime();
@@ -1704,7 +1707,7 @@ async function saveTemplateFromEditor(){
   const d = S.ed.doc; d.name = (d.name || '').trim();
   if (!d.name){ toast('Give the template a name'); $('#wname').focus(); return; }
   const t = {id: d.id || uid(), kind: 'template', name: d.name, notes: d.notes || '', order: d.order, _file: d._file,
-    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, prep: e.prep || undefined, notes: e.notes || '',
+    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, pair: e.pair || undefined, prep: e.prep || undefined, notes: e.notes || '',
       sets: e.sets.map(s => { const o = {k: s.k || 'n'}; if (s.target && Object.keys(s.target).length) o.target = s.target; return o; })}))};
   if (t.order == null) t.order = S.templates.length + 1;
   try { await saveTemplate(t); } catch (e) { return; }
@@ -1717,7 +1720,7 @@ async function savePastFromEditor(){
   const start = new Date(`${date}T${time}`);
   const out = {id: d.id || uid(), kind: 'session', name: (d.name || 'Workout').trim(), templateId: d.templateId || null, notes: d.notes || '', _file: d._file,
     start: start.toISOString(), end: new Date(+start + mins * 60000).toISOString(), durationSec: Math.round(mins * 60), logged: d.logged || 'manual', remDone: d.remDone,
-    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, prep: e.prep || undefined, notes: e.notes || '',
+    exercises: d.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest, pair: e.pair || undefined, prep: e.prep || undefined, notes: e.notes || '',
       sets: e.sets.filter(s => s.done || TYPES[e.type].cols.some(([f]) => s[f] != null)).map(s => { const o = {k: s.k || 'n'}; for (const f of ['w','r','t','d','f']) if (s[f] != null) o[f] = s[f]; return o; })}))
       .filter(e => e.sets.length)};
   if (!out.exercises.length){ toast('Fill in at least one set'); return; }
@@ -1850,7 +1853,7 @@ async function openSession(id){
     [['Delete', 'del', 'ghost danger'], ['Save as template', 'tpl', 'ghost'], ['Edit', 'edit', ''], ['Close', null, 'red']], true);
   if (r === 'edit'){ const d = clone(h); d.exercises.forEach(e => { e.uid = uid(); e.sets.forEach(s => s.done = true); }); S.ed = {mode: 'past', doc: d}; go('editor'); }
   else if (r === 'tpl'){ const name = await promptBox('Template name', '', h.name); if (name){ const t = {id: uid(), name, notes: '', order: S.templates.length + 1,
-      exercises: h.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, prep: e.prep || undefined, notes: e.notes || '', sets: e.sets.map(s => ({k: s.k || 'n'}))}))};
+      exercises: h.exercises.map(e => ({exerciseId: e.exerciseId, name: e.name, type: e.type, rest: e.rest ?? S.settings.defaultRest, pair: e.pair || undefined, prep: e.prep || undefined, notes: e.notes || '', sets: e.sets.map(s => ({k: s.k || 'n'}))}))};
       await saveTemplate(t); toast('Template saved'); } }
   else if (r === 'del'){ if (await confirmBox('Delete this workout?', `${h.name}, ${fmtDateLong(h.start)}. This deletes its file from the folder.`, 'Delete')){ await deleteSession(h); render(); toast('Workout deleted'); } }
 }
@@ -2177,7 +2180,7 @@ function sheetHTML(){
       const last = P.last ? lastSetsFor(e.exerciseId) : null;
       const tgt = e.sets.filter(s => s.target).map(s => setShort(type, s.target));
       const unweighted = last && (type === 'reps' || (type === 'bw' && !last.some(s => s.w)));
-      const hint = [last ? 'Last ' + last.map(s => setShort(type, s)).join(', ') + (unweighted ? ' reps' : '') : '', !last && tgt.length ? 'Target ' + tgt.join(', ') : '', e.rest ? 'Rest ' + fmtDur(e.rest) : ''].filter(Boolean).join('; ');
+      const hint = [last ? 'Last ' + last.map(s => setShort(type, s)).join(', ') + (unweighted ? ' reps' : '') : '', !last && tgt.length ? 'Target ' + tgt.join(', ') : '', e.rest ? 'Rest ' + fmtDur(e.rest) + (e.pair ? ' every 2 sets' : '') : ''].filter(Boolean).join('; ');
       const mid = type === 'wr' ? 'kg × reps' : type === 'bw' ? '+kg × reps' : type === 'reps' ? 'reps' : type === 'time' ? (e.sets[0]?.target?.t ? fmtDur(e.sets[0].target.t) : 'time') : 'km / time';
       let n = 0, cells = '';
       for (let c = 0; c < cols; c++){
@@ -2243,11 +2246,19 @@ function endHold(keep){
   if (keep && s){
     const ran = Math.round((Date.now() - h.start) / 1000);
     s.t = h.total ? (ran >= h.total ? h.total : ran) : ran;
-    if (s.t > 0){ s.done = true; if (e.rest > 0) startRest(e.rest); }
+    if (s.t > 0){ s.done = true; restAfter(e, h.si); }
     saveActiveSoon();
   }
   if (S.view === 'editor' && S.ed?.mode === 'active') rerenderEditor();
   updateBars();
+}
+/* The rest after a set. With "every 2 sets" on (single limb exercises, a set for each side) sets go in pairs, 1 and 2,
+   3 and 4...: the rest waits until both of a pair are done. A set left without a partner gets its own rest. */
+function restAfter(e, si){
+  if (!(e.rest > 0)) return;
+  const other = e.pair ? e.sets[si % 2 ? si - 1 : si + 1] : null;
+  if (other && !other.done){ S.rest = null; updateBars(); toast('Other side next, then rest'); return; }
+  startRest(e.rest);
 }
 function startRest(sec){ S.rest = {end: Date.now() + sec * 1000, total: sec}; if (S.active && S.active.pausedAt) S.rest.left = sec * 1000; updateBars(); }
 let audioCtx;
@@ -2429,7 +2440,7 @@ document.addEventListener('change', ev => { if (ev.target.id === 'bk-file'){ con
 window.addEventListener('beforeunload', ev => { if (S.active){ try { localStorage.setItem('repped-active-backup', JSON.stringify({dir: S.dirName, session: S.active})); } catch (e) {} } });
 
 /* ---------------- start up ---------------- */
-const BUILD = '2026-12-30.1630';
+const BUILD = '2026-12-31.1200';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // when you're online, look for a newer copy; it's used the next time nothing is in progress
